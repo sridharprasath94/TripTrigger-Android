@@ -8,8 +8,9 @@ import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.feature.map.domain.model.Geofence
 import com.flash.triptrigger.feature.map.domain.usecase.AddGeofenceUseCase
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
-import com.flash.triptrigger.feature.map.presentation.mvi.MapState
+import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
+import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jakarta.inject.Inject
@@ -26,13 +27,17 @@ class MapViewModel @Inject constructor(
     private val locationProvider: LocationProvider
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(MapState())
+    private val _state = MutableStateFlow(MapUiState())
     val state = _state.asStateFlow()
 
-    private val _events = MutableSharedFlow<MapUiError>()
-    val events = _events.asSharedFlow()
+    private val _errorEvents = MutableSharedFlow<MapUiError>()
+    val errorEvents = _errorEvents.asSharedFlow()
 
-    private val _activeGeofences = mutableSetOf<String>()
+    // UI Events
+    private val _uiEvents = MutableSharedFlow<MapUiEvent>()
+    val uiEvents = _uiEvents.asSharedFlow()
+
+    private val _enteredGeofenceIds = mutableSetOf<String>()
     private var isLocationUpdatesStarted = false
 
     fun processIntent(intent: MapIntent) {
@@ -77,22 +82,21 @@ class MapViewModel @Inject constructor(
                         }
 
                         LocationResult.PermissionDenied -> {
-                            _events.emit(MapUiError.PermissionDenied)
+                            _errorEvents.emit(MapUiError.PermissionDenied)
                         }
 
                         LocationResult.Unavailable -> {
                         }
 
                         is LocationResult.Error -> {
-                            _events.emit(MapUiError.Generic(result.message))
+                            _errorEvents.emit(MapUiError.Generic(result.message))
                         }
                     }
                 }
         }
     }
 
-    private fun handleLocationUpdate(location: Location) {
-
+    private suspend fun handleLocationUpdate(location: Location) {
         val latLng = LatLng(location.latitude, location.longitude)
 
         // Update current user location
@@ -104,7 +108,7 @@ class MapViewModel @Inject constructor(
         checkGeofences(location)
     }
 
-    private fun checkGeofences(location: Location) {
+    private suspend fun checkGeofences(location: Location) {
 
         _state.value.geofences.forEach { geofence ->
 
@@ -120,20 +124,16 @@ class MapViewModel @Inject constructor(
 
             val isInside = result[0] <= geofence.radius
 
-            if (isInside && geofence.id !in _activeGeofences) {
+            if (isInside && geofence.id !in _enteredGeofenceIds) {
                 // Enter event (trigger only once)
-                _activeGeofences.add(geofence.id)
+                _enteredGeofenceIds.add(geofence.id)
 
-                viewModelScope.launch {
-                    _events.emit(
-                        MapUiError.Generic("Entered geofence ${geofence.id}")
-                    )
-                }
+                _uiEvents.emit(MapUiEvent.GeofenceEntered(geofence.id))
             }
 
-            if (!isInside && geofence.id in _activeGeofences) {
+            if (!isInside && geofence.id in _enteredGeofenceIds) {
                 // Exit → reset so it can trigger again later
-                _activeGeofences.remove(geofence.id)
+                _enteredGeofenceIds.remove(geofence.id)
             }
         }
     }

@@ -31,6 +31,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
+import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.Circle
@@ -69,16 +70,29 @@ fun MapScreen(
 
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.events.collect { error ->
-                val message = when (error) {
-                    MapUiError.PermissionDenied -> "Location permission denied"
-                    MapUiError.LocationUnavailable -> "Location unavailable"
-                    is MapUiError.Generic -> error.message
-                }
 
-                snackbarHostState.showSnackbar(message)
+            launch {
+                viewModel.errorEvents.collect { error ->
+                    val message = when (error) {
+                        MapUiError.PermissionDenied -> "Location permission denied"
+                        MapUiError.LocationUnavailable -> "Location unavailable"
+                        is MapUiError.Generic -> error.message
+                    }
+                    snackbarHostState.showSnackbar(message)
+                }
             }
 
+            launch {
+                viewModel.uiEvents.collect { event ->
+                    when (event) {
+                        is MapUiEvent.GeofenceEntered -> {
+                            snackbarHostState.showSnackbar(
+                                "Entered geofence ${event.geofenceId}"
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 

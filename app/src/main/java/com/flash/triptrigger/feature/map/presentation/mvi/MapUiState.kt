@@ -3,7 +3,7 @@ package com.flash.triptrigger.feature.map.presentation.mvi
 import com.flash.triptrigger.feature.map.domain.model.Geofence
 import com.google.android.gms.maps.model.LatLng
 
-data class MapState(
+data class MapUiState(
     val isLoading: Boolean = false,
     val userLocation: LatLng? = null,
     val geofences: List<Geofence> = emptyList()

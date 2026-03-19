@@ -10,59 +10,75 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.flash.triptrigger.core.location.model.LocationResult
 import kotlinx.coroutines.suspendCancellableCoroutine
+import android.annotation.SuppressLint
+import android.location.Location
+import com.google.android.gms.location.LocationAvailability
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult as GmsLocationResult
+import com.google.android.gms.location.Priority
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.channels.awaitClose
 
 interface LocationProvider {
-    suspend fun getLastLocation(): LocationResult
+    fun getLocationUpdates(): Flow<LocationResult>
 }
 
 class LocationProviderImpl @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) : LocationProvider {
 
-    override suspend fun getLastLocation(): LocationResult {
-
+    override fun getLocationUpdates(): Flow<LocationResult> = callbackFlow {
         val hasPermission = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!hasPermission) {
-            return LocationResult.PermissionDenied
+            trySend(LocationResult.PermissionDenied)
+            close()
+            return@callbackFlow
         }
 
         val client = LocationServices.getFusedLocationProviderClient(context)
 
-        return try {
-            suspendCancellableCoroutine { continuation ->
+        val request = LocationRequest.Builder(
+            Priority.PRIORITY_HIGH_ACCURACY,
+            5000L
+        )
+            .setMinUpdateIntervalMillis(2000L)
+            .build()
 
-                val task = client.lastLocation
+        val callback = object : LocationCallback() {
 
-                task.addOnSuccessListener { location ->
-                    if (continuation.isActive) {
-                        if (location != null) {
-                            continuation.resume(LocationResult.Success(location))
-                        } else {
-                            continuation.resume(LocationResult.Unavailable)
-                        }
-                    }
-                }
-
-                task.addOnFailureListener { exception ->
-                    if (continuation.isActive) {
-                        continuation.resume(
-                            LocationResult.Error(
-                                exception.localizedMessage ?: "Location fetch failed"
-                            )
-                        )
-                    }
-                }
-
-                continuation.invokeOnCancellation {
-                    // No explicit cancel available for lastLocation, kept for symmetry/safety
+            override fun onLocationResult(result: GmsLocationResult) {
+                result.lastLocation?.let { location ->
+                    trySend(LocationResult.Success(location))
                 }
             }
-        } catch (_: SecurityException) {
-            LocationResult.PermissionDenied
+
+            override fun onLocationAvailability(availability: LocationAvailability) {
+                if (!availability.isLocationAvailable) {
+                    trySend(LocationResult.Unavailable)
+                }
+            }
+        }
+
+        try {
+            client.requestLocationUpdates(
+                request,
+                callback,
+                context.mainLooper
+            )
+        } catch (e: SecurityException) {
+            trySend(LocationResult.PermissionDenied)
+            close(e)
+            return@callbackFlow
+        }
+
+        awaitClose {
+            client.removeLocationUpdates(callback)
         }
     }
 }

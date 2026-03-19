@@ -7,12 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
@@ -38,7 +39,6 @@ import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,7 +46,7 @@ fun MapScreen(
     viewModel: MapViewModel = hiltViewModel()
 ) {
 
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val cameraPositionState = rememberCameraPositionState()
     val scope = rememberCoroutineScope()
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
@@ -83,8 +83,10 @@ fun MapScreen(
     }
 
     // Trigger initial load
-    LaunchedEffect(Unit) {
-        viewModel.processIntent(MapIntent.OnLoadMap)
+    LaunchedEffect(hasLocationPermission) {
+        if (hasLocationPermission) {
+            viewModel.processIntent(MapIntent.OnLoadMap)
+        }
     }
 
     val userLocation = state.userLocation
@@ -95,6 +97,23 @@ fun MapScreen(
                 CameraUpdateFactory.newLatLngZoom(it, 14f)
             )
         }
+    }
+
+    if (!hasLocationPermission) {
+        Scaffold(
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState)
+            }
+        ) { paddingValues ->
+
+            Text(
+                text = "Location permission is required to use this feature",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            )
+        }
+        return
     }
 
     Scaffold(
@@ -125,6 +144,22 @@ fun MapScreen(
                 }
             }
         ) {
+            state.userLocation?.let { location ->
+
+                Marker(
+                    state = MarkerState(position = location),
+                    title = "You",
+                    snippet = "Current Location"
+                )
+
+                Circle(
+                    center = location,
+                    radius = 30.0,
+                    fillColor = Color.Blue.copy(alpha = 0.3f),
+                    strokeColor = Color.Blue,
+                    strokeWidth = 2f
+                )
+            }
             state.geofences.forEach { geofence ->
 
                 val position = LatLng(geofence.lat, geofence.lng)

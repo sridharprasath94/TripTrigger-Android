@@ -1,5 +1,6 @@
 package com.flash.triptrigger.feature.map.presentation
 
+import android.location.Location
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flash.triptrigger.core.location.model.LocationResult
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -30,6 +32,9 @@ class MapViewModel @Inject constructor(
     private val _events = MutableSharedFlow<MapUiError>()
     val events = _events.asSharedFlow()
 
+    private val _activeGeofences = mutableSetOf<String>()
+    private var isLocationUpdatesStarted = false
+
     fun processIntent(intent: MapIntent) {
         when (intent) {
             is MapIntent.OnMapClick -> {
@@ -37,7 +42,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnLoadMap -> {
-                fetchUserLocation()
+                startLocationUpdates()
             }
         }
     }
@@ -59,32 +64,76 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun fetchUserLocation() {
+    private fun startLocationUpdates() {
+        if (isLocationUpdatesStarted) return
+        isLocationUpdatesStarted = true
         viewModelScope.launch {
-            when (val result = locationProvider.getLastLocation()) {
+            locationProvider.getLocationUpdates()
+                .collectLatest { result ->
+                    when (result) {
 
-                is LocationResult.Success -> {
-                    val latLng = LatLng(
-                        result.location.latitude,
-                        result.location.longitude
+                        is LocationResult.Success -> {
+                            handleLocationUpdate(result.location)
+                        }
+
+                        LocationResult.PermissionDenied -> {
+                            _events.emit(MapUiError.PermissionDenied)
+                        }
+
+                        LocationResult.Unavailable -> {
+                        }
+
+                        is LocationResult.Error -> {
+                            _events.emit(MapUiError.Generic(result.message))
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun handleLocationUpdate(location: Location) {
+
+        val latLng = LatLng(location.latitude, location.longitude)
+
+        // Update current user location
+        _state.value = _state.value.copy(
+            userLocation = latLng
+        )
+
+        // Check geofences
+        checkGeofences(location)
+    }
+
+    private fun checkGeofences(location: Location) {
+
+        _state.value.geofences.forEach { geofence ->
+
+            val result = FloatArray(1)
+
+            Location.distanceBetween(
+                location.latitude,
+                location.longitude,
+                geofence.lat,
+                geofence.lng,
+                result
+            )
+
+            val isInside = result[0] <= geofence.radius
+
+            if (isInside && geofence.id !in _activeGeofences) {
+                // Enter event (trigger only once)
+                _activeGeofences.add(geofence.id)
+
+                viewModelScope.launch {
+                    _events.emit(
+                        MapUiError.Generic("Entered geofence ${geofence.id}")
                     )
-
-                    _state.value = _state.value.copy(
-                        userLocation = latLng
-                    )
                 }
+            }
 
-                LocationResult.PermissionDenied -> {
-                    _events.emit(MapUiError.PermissionDenied)
-                }
-
-                LocationResult.Unavailable -> {
-                    _events.emit(MapUiError.LocationUnavailable)
-                }
-
-                is LocationResult.Error -> {
-                    _events.emit(MapUiError.Generic(result.message))
-                }
+            if (!isInside && geofence.id in _activeGeofences) {
+                // Exit → reset so it can trigger again later
+                _activeGeofences.remove(geofence.id)
             }
         }
     }

@@ -1,16 +1,21 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,9 +24,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
-import com.google.android.gms.location.LocationServices
+import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.Circle
@@ -43,47 +51,33 @@ fun MapScreen(
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasLocationPermission = granted
     }
 
-    LaunchedEffect(Unit) {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
+    HandleLocationPermission(
+        context = context,
+        launcher = launcher,
+        onResult = { hasLocationPermission = it }
+    )
 
-        hasLocationPermission = granted
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.events.collect { error ->
 
-        if (!granted) {
-            launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-    }
-
-    LaunchedEffect(hasLocationPermission) {
-        if (!hasLocationPermission) return@LaunchedEffect
-
-        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-
-        try {
-            fusedLocationClient.lastLocation
-                .addOnSuccessListener { location ->
-                    location?.let {
-                        scope.launch {
-                            val currentLatLng = LatLng(it.latitude, it.longitude)
-                            cameraPositionState.animate(
-                                CameraUpdateFactory.newLatLngZoom(currentLatLng, 14f)
-                            )
-                        }
-                    }
+                val message = when (error) {
+                    MapUiError.PermissionDenied -> "Location permission denied"
+                    MapUiError.LocationUnavailable -> "Location unavailable"
+                    is MapUiError.Generic -> error.message
                 }
-                .addOnFailureListener {
-                    Log.e("MapScreen", "Failed to get current location", it)
-                }
-        } catch (e: Exception) {
-            Log.e("MapScreen", "Failed to get current location", e)
+
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
 
@@ -92,45 +86,81 @@ fun MapScreen(
         viewModel.processIntent(MapIntent.OnLoadMap)
     }
 
-    GoogleMap(
-        modifier = Modifier.fillMaxSize(),
-        cameraPositionState = cameraPositionState,
-        properties = MapProperties(
-            isMyLocationEnabled = hasLocationPermission
-        ),
-        onMapClick = { latLng: LatLng ->
-            viewModel.processIntent(
-                MapIntent.OnMapClick(
-                    lat = latLng.latitude,
-                    lng = latLng.longitude
-                )
+    val userLocation = state.userLocation
+
+    LaunchedEffect(userLocation) {
+        userLocation?.let {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngZoom(it, 14f)
             )
-            scope.launch {
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLngZoom(latLng, 14f)
+        }
+    }
+
+    Scaffold(
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState)
+        }
+    ) { paddingValues ->
+
+        GoogleMap(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            cameraPositionState = cameraPositionState,
+            properties = MapProperties(
+                isMyLocationEnabled = hasLocationPermission
+            ),
+            onMapClick = { latLng: LatLng ->
+                viewModel.processIntent(
+                    MapIntent.OnMapClick(
+                        lat = latLng.latitude,
+                        lng = latLng.longitude
+                    )
+                )
+                scope.launch {
+                    cameraPositionState.animate(
+                        CameraUpdateFactory.newLatLngZoom(latLng, 14f)
+                    )
+                }
+            }
+        ) {
+            state.geofences.forEach { geofence ->
+
+                val position = LatLng(geofence.lat, geofence.lng)
+
+                Marker(
+                    state = MarkerState(position = position),
+                    title = "Geofence"
+                )
+
+                Circle(
+                    center = position,
+                    radius = geofence.radius.toDouble(),
+                    fillColor = Color.Blue.copy(alpha = 0.2f),
+                    strokeColor = Color.Blue,
+                    strokeWidth = 2f
                 )
             }
         }
-    ) {
-        Log.d("MapScreen", "${state.geofences.count()}")
-        state.geofences.forEach { geofence ->
+    }
+}
 
-            val position = LatLng(geofence.lat, geofence.lng)
+@Composable
+private fun HandleLocationPermission(
+    context: Context,
+    launcher: androidx.activity.result.ActivityResultLauncher<String>,
+    onResult: (Boolean) -> Unit
+) {
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
 
-            // Marker
-            Marker(
-                state = MarkerState(position = position),
-                title = "Geofence"
-            )
+        onResult(granted)
 
-            // Circle
-            Circle(
-                center = position,
-                radius = geofence.radius.toDouble(),
-                fillColor = Color.Blue.copy(alpha = 0.2f),
-                strokeColor = Color.Blue,
-                strokeWidth = 2f
-            )
+        if (!granted) {
+            launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 }

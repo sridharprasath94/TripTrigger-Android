@@ -8,4 +8,6 @@ sealed class MapIntent {
     ) : MapIntent()
 
     object OnLoadMap : MapIntent()
+
+    data class OnRemoveGeofence(val id: String) : MapIntent()
 }

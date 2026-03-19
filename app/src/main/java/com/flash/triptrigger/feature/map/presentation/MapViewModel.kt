@@ -49,6 +49,10 @@ class MapViewModel @Inject constructor(
             is MapIntent.OnLoadMap -> {
                 startLocationUpdates()
             }
+
+            is MapIntent.OnRemoveGeofence -> {
+                removeGeofence(intent.id)
+            }
         }
     }
 
@@ -136,5 +140,13 @@ class MapViewModel @Inject constructor(
                 _enteredGeofenceIds.remove(geofence.id)
             }
         }
+    }
+
+    private fun removeGeofence(id: String) {
+        _state.value = _state.value.copy(
+            geofences = _state.value.geofences.filterNot { it.id == id }
+        )
+
+        _enteredGeofenceIds.remove(id)
     }
 }

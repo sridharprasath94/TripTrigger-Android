@@ -49,6 +49,7 @@ fun MapScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cameraPositionState = rememberCameraPositionState()
+    var isInitialCameraMoveDone by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -106,10 +107,11 @@ fun MapScreen(
     val userLocation = state.userLocation
 
     LaunchedEffect(userLocation) {
-        userLocation?.let {
+        if (!isInitialCameraMoveDone && userLocation != null) {
             cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngZoom(it, 14f)
+                CameraUpdateFactory.newLatLngZoom(userLocation, 14f)
             )
+            isInitialCameraMoveDone = true
         }
     }
 
@@ -152,8 +154,10 @@ fun MapScreen(
                     )
                 )
                 scope.launch {
+                    val currentZoom = cameraPositionState.position.zoom
+
                     cameraPositionState.animate(
-                        CameraUpdateFactory.newLatLngZoom(latLng, 14f)
+                        CameraUpdateFactory.newLatLngZoom(latLng, currentZoom)
                     )
                 }
             }
@@ -180,7 +184,13 @@ fun MapScreen(
 
                 Marker(
                     state = MarkerState(position = position),
-                    title = "Geofence"
+                    title = "Geofence",
+                    onClick = {
+                        viewModel.processIntent(
+                            MapIntent.OnRemoveGeofence(geofence.id)
+                        )
+                        true
+                    }
                 )
 
                 Circle(

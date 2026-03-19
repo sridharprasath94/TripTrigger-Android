@@ -38,6 +38,7 @@ import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @Composable
@@ -69,7 +70,6 @@ fun MapScreen(
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.events.collect { error ->
-
                 val message = when (error) {
                     MapUiError.PermissionDenied -> "Location permission denied"
                     MapUiError.LocationUnavailable -> "Location unavailable"
@@ -78,6 +78,7 @@ fun MapScreen(
 
                 snackbarHostState.showSnackbar(message)
             }
+
         }
     }
 

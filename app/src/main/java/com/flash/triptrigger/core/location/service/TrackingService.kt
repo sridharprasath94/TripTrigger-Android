@@ -6,7 +6,7 @@ import android.content.Intent
 import android.location.Location
 import android.os.IBinder
 import android.util.Log
-import com.flash.triptrigger.core.location.geofence.GeofenceManager
+import com.flash.triptrigger.core.location.domain.repository.GeofenceRepository
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.core.notification.NotificationHelper
@@ -15,6 +15,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -27,7 +28,7 @@ class TrackingService : Service() {
     lateinit var locationProvider: LocationProvider
 
     @Inject
-    lateinit var geofenceManager: GeofenceManager
+    lateinit var geofenceRepository: GeofenceRepository
 
     @Inject
     lateinit var notificationHelper: NotificationHelper
@@ -37,7 +38,10 @@ class TrackingService : Service() {
     private var isTracking = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-
+        if (isTracking) {
+            Log.d(TAG, "Service already running, ignoring start")
+            return START_STICKY
+        }
         Log.d(TAG, "Service started")
 
         startForeground(
@@ -45,22 +49,25 @@ class TrackingService : Service() {
             notificationHelper.createForegroundNotification()
         )
 
-        if (!isTracking) {
-            isTracking = true
-            startLocationUpdates()
-        }
+        if (isTracking) return START_STICKY
+
+        isTracking = true
+        startLocationUpdates()
 
         return START_STICKY
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        serviceScope.cancel()
+        isTracking = false
+    }
+
     private fun startLocationUpdates() {
-        Log.d(TAG, "Starting location updates")
         serviceScope.launch {
             locationProvider.getLocationUpdates().collectLatest { result ->
-                Log.d(TAG, "Location result received: $result")
                 when (result) {
                     is LocationResult.Success -> {
-                        Log.d(TAG, "Location: lat=${result.location.latitude}, lng=${result.location.longitude}")
                         checkGeofences(result.location)
                     }
 
@@ -70,11 +77,9 @@ class TrackingService : Service() {
         }
     }
 
-    private fun checkGeofences(location: Location) {
-        val geofences = geofenceManager.getAllGeofences()
-        Log.d(TAG, "Checking geofences with count ${geofences.count()}")
+    private suspend fun checkGeofences(location: Location) {
+        val geofences = geofenceRepository.getGeofences()
         geofences.forEach { geofence ->
-            Log.d(TAG, "Evaluating geofence ${geofence.id}")
             val result = FloatArray(1)
 
             Location.distanceBetween(
@@ -86,7 +91,6 @@ class TrackingService : Service() {
             )
 
             val isInside = result[0] <= geofence.radius
-            Log.d(TAG, "Distance=${result[0]}, radius=${geofence.radius}, isInside=$isInside")
 
             if (isInside && geofence.id !in activeGeofences) {
                 Log.d(TAG, "Entered geofence ${geofence.id}")

@@ -1,4 +1,4 @@
-package com.flash.triptrigger.feature.map.domain.model
+package com.flash.triptrigger.core.location.domain.model
 
 data class Geofence(
     val id: String,

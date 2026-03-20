@@ -1,5 +1,6 @@
 package com.flash.triptrigger.core.notification
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -57,5 +58,14 @@ class NotificationHelper @Inject constructor(
 
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(channel)
+    }
+
+    fun createForegroundNotification(): Notification {
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setContentTitle("TripTrigger running")
+            .setContentText("Tracking location in background")
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setOngoing(true)
+            .build()
     }
 }

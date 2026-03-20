@@ -1,22 +1,24 @@
 package com.flash.triptrigger.feature.map.presentation
 
 import android.location.Location
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flash.triptrigger.core.location.geofence.GeofenceManager
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
-import com.flash.triptrigger.feature.map.domain.model.Geofence
-import com.flash.triptrigger.feature.map.domain.usecase.AddGeofenceUseCase
-import com.flash.triptrigger.feature.map.domain.usecase.DeleteGeofenceUseCase
-import com.flash.triptrigger.feature.map.domain.usecase.ObserveGeofencesUseCase
+import com.flash.triptrigger.core.location.domain.model.Geofence
+import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
+import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
+import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
-import jakarta.inject.Inject
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class MapViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val observeGeofencesUseCase: ObserveGeofencesUseCase,
     private val addGeofenceUseCase: AddGeofenceUseCase,
     private val deleteGeofenceUseCase: DeleteGeofenceUseCase,
@@ -81,9 +84,12 @@ class MapViewModel @Inject constructor(
 
                 if (geofences.isEmpty()) {
                     _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
+                    _uiEvents.emit(MapUiEvent.StopTracking)
+                } else {
+                    _uiEvents.emit(MapUiEvent.StartTracking)
                 }
 
-                syncManager(geofences) // 🔥 still needed
+                syncManager(geofences)
             }
         }
     }
@@ -187,6 +193,7 @@ class MapViewModel @Inject constructor(
 
             if (_state.value.geofences.isEmpty()) {
                 _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
+                _uiEvents.emit(MapUiEvent.StopTracking)
             }
         }
     }

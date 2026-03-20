@@ -2,7 +2,7 @@ package com.flash.triptrigger.core.location.geofence
 
 import android.content.Context
 import android.util.Log
-import com.flash.triptrigger.feature.map.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.model.Geofence
 import dagger.hilt.android.qualifiers.ApplicationContext
 import jakarta.inject.Inject
 import java.util.concurrent.ConcurrentHashMap

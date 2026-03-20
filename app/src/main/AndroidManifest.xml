@@ -33,6 +33,11 @@
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
 
+        <service
+            android:name=".core.location.service.TrackingService"
+            android:foregroundServiceType="location"
+            android:exported="false"/>
+
         <activity
             android:name=".app.MainActivity"
             android:exported="true"

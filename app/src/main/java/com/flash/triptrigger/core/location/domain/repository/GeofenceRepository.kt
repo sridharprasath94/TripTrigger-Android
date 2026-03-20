@@ -1,9 +1,9 @@
-package com.flash.triptrigger.feature.map.domain.repository
+package com.flash.triptrigger.core.location.domain.repository
 
-import com.flash.triptrigger.feature.map.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.model.Geofence
 import kotlinx.coroutines.flow.Flow
 
-interface MapRepository {
+interface GeofenceRepository {
     fun observeGeofences(): Flow<List<Geofence>>
     suspend fun addGeofence(geofence: Geofence)
     suspend fun getGeofences(): List<Geofence>

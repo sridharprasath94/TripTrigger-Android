@@ -1,6 +1,6 @@
 package com.flash.triptrigger.feature.map.presentation.mvi
 
-import com.flash.triptrigger.feature.map.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.model.Geofence
 import com.google.android.gms.maps.model.LatLng
 
 data class MapUiState(

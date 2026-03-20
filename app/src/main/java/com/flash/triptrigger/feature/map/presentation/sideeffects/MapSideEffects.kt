@@ -1,13 +1,17 @@
 package com.flash.triptrigger.feature.map.presentation.sideeffects
+
+import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.SnackbarHostState
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import com.flash.triptrigger.core.background.GeofenceWorkScheduler
+import com.flash.triptrigger.core.location.service.TrackingService
 import kotlinx.coroutines.launch
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
@@ -49,14 +53,27 @@ fun HandleMapSideEffects(
                             // Snackbar
                             snackbarHostState.showSnackbar(message)
 
-                            if (hasNotificationPermission()) {
-                                // System Notification
-                                notificationHelper.showGeofenceNotification(message)
-                            }
+//                            if (hasNotificationPermission()) {
+//                                // System Notification
+//                                notificationHelper.showGeofenceNotification(message)
+//                            }
                         }
 
                         is MapUiEvent.StopGeofenceWorker -> {
                             GeofenceWorkScheduler.stop(context)
+                        }
+
+                        is MapUiEvent.StartTracking -> {
+                            ContextCompat.startForegroundService(
+                                context,
+                                Intent(context, TrackingService::class.java)
+                            )
+                        }
+
+                        is MapUiEvent.StopTracking -> {
+                            context.stopService(
+                                Intent(context, TrackingService::class.java)
+                            )
                         }
                     }
                 }

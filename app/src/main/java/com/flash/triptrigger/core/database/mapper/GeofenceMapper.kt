@@ -1,7 +1,7 @@
 package com.flash.triptrigger.core.database.mapper
 
 import com.flash.triptrigger.core.database.entity.GeofenceEntity
-import com.flash.triptrigger.feature.map.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.model.Geofence
 
 fun GeofenceEntity.toDomain(): Geofence {
     return Geofence(

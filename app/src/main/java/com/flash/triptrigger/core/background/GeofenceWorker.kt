@@ -9,7 +9,7 @@ import com.flash.triptrigger.core.datastore.GeofenceTriggerStore
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.core.notification.NotificationHelper
-import com.flash.triptrigger.feature.map.domain.usecase.ObserveGeofencesUseCase
+import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first

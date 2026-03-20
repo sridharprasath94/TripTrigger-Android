@@ -1,19 +1,18 @@
-package com.flash.triptrigger.feature.map.data.repository
+package com.flash.triptrigger.core.location.data.repository
 
-import android.util.Log
 import com.flash.triptrigger.core.database.entity.GeofenceEntity
 import com.flash.triptrigger.core.database.dao.GeofenceDao
 import com.flash.triptrigger.core.database.mapper.toDomain
 import com.flash.triptrigger.core.location.geofence.GeofenceManager
-import com.flash.triptrigger.feature.map.domain.model.Geofence
-import com.flash.triptrigger.feature.map.domain.repository.MapRepository
+import com.flash.triptrigger.core.location.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.repository.GeofenceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class MapRepositoryImpl(
+class GeofenceRepositoryImpl(
     private val geofenceManager: GeofenceManager,
     private val geofenceDao: GeofenceDao
-) : MapRepository {
+) : GeofenceRepository {
 
     override fun observeGeofences(): Flow<List<Geofence>> {
         return geofenceDao.observeAll().map { list ->

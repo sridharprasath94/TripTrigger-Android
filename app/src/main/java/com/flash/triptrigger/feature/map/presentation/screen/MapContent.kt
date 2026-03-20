@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.Circle
@@ -12,6 +13,7 @@ import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.Polyline
 
 @Composable
 fun MapContent(
@@ -20,7 +22,8 @@ fun MapContent(
     cameraPositionState: CameraPositionState,
     onMapClick: (LatLng) -> Unit,
     onRemoveGeofence: (String) -> Unit,
-    hasLocationPermission: Boolean
+    hasLocationPermission: Boolean,
+    isNavigationMode: Boolean
 ) {
 
     GoogleMap(
@@ -39,8 +42,12 @@ fun MapContent(
         state.userLocation?.let { location ->
             Marker(
                 state = MarkerState(position = location),
-                title = "You",
-                snippet = "Current Location"
+                title = if (isNavigationMode) "Driving" else "You",
+                icon = if (isNavigationMode) {
+                    BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                } else {
+                    BitmapDescriptorFactory.defaultMarker()
+                }
             )
             Circle(
                 center = location,
@@ -72,6 +79,31 @@ fun MapContent(
                 fillColor = Color.Blue.copy(alpha = 0.2f),
                 strokeColor = Color.Blue,
                 strokeWidth = 2f
+            )
+        }
+
+        if (state.routePoints.isNotEmpty()) {
+            Polyline(
+                points = state.routePoints,
+                color = Color.Red,
+                width = 8f
+            )
+        }
+
+        // 🔵 Destination circle at end of route
+        state.routePoints.lastOrNull()?.let { endPoint ->
+            Circle(
+                center = endPoint,
+                radius = 120.0,
+                fillColor = Color(0x332196F3),
+                strokeColor = Color(0xFF2196F3),
+                strokeWidth = 3f
+            )
+
+            // Destination marker at end point
+            Marker(
+                state = MarkerState(position = endPoint),
+                title = "Destination"
             )
         }
     }

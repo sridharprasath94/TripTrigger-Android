@@ -1,24 +1,23 @@
 package com.flash.triptrigger.feature.map.presentation
 
 import android.location.Location
-import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.flash.triptrigger.core.location.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.repository.RouteRepository
 import com.flash.triptrigger.core.location.geofence.GeofenceManager
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
-import com.flash.triptrigger.core.location.domain.model.Geofence
-import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
-import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
-import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
+import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
+import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
+import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -26,15 +25,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @HiltViewModel
 class MapViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val observeGeofencesUseCase: ObserveGeofencesUseCase,
     private val addGeofenceUseCase: AddGeofenceUseCase,
     private val deleteGeofenceUseCase: DeleteGeofenceUseCase,
     private val locationProvider: LocationProvider,
-    private val geofenceManager: GeofenceManager
+    private val geofenceManager: GeofenceManager,
+    private val routeRepository: RouteRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
@@ -61,16 +61,78 @@ class MapViewModel @Inject constructor(
 
     fun processIntent(intent: MapIntent) {
         when (intent) {
-            is MapIntent.OnMapClick -> {
-                addGeofence(intent.lat, intent.lng)
-            }
-
             is MapIntent.OnLoadMap -> {
                 startLocationUpdates()
             }
 
+            is MapIntent.OnMapClick -> {
+                addGeofence(intent.latLng.latitude, intent.latLng.longitude)
+            }
+
+            is MapIntent.OnStartQueryChanged -> {
+                _state.update {
+                    it.copy(startQuery = intent.query)
+                }
+            }
+
+            is MapIntent.OnDestinationQueryChanged -> {
+                _state.update {
+                    it.copy(destinationQuery = intent.query)
+                }
+            }
+
+            is MapIntent.OnStartLocationSelected -> {
+                _state.update {
+                    it.copy(startLocation = intent.latLng)
+                }
+            }
+
+            is MapIntent.OnDestinationLocationSelected -> {
+                _state.update {
+                    it.copy(destinationLocation = intent.latLng)
+                }
+            }
+
+            is MapIntent.OnFetchRoute -> {
+                val start = _state.value.startLocation
+                val end = _state.value.destinationLocation
+
+                if (start != null && end != null) {
+                    setRoute(start, end)
+                } else {
+                    viewModelScope.launch {
+                        _errorEvents.emit(MapUiError.Generic("Select start and destination"))
+                    }
+                }
+            }
+
+            is MapIntent.OnClearRoute -> {
+                _state.update {
+                    it.copy(
+                        routePoints = emptyList(),
+                        destinationLocation = null
+                    )
+                }
+            }
+
+            is MapIntent.OnAddGeofence -> {
+                addGeofence(intent.latLng.latitude, intent.latLng.longitude)
+            }
+
             is MapIntent.OnRemoveGeofence -> {
                 removeGeofence(intent.id)
+            }
+
+            is MapIntent.OnStartTracking -> {
+                viewModelScope.launch {
+                    _uiEvents.emit(MapUiEvent.StartTracking)
+                }
+            }
+
+            is MapIntent.OnStopTracking -> {
+                viewModelScope.launch {
+                    _uiEvents.emit(MapUiEvent.StopTracking)
+                }
             }
         }
     }
@@ -195,6 +257,30 @@ class MapViewModel @Inject constructor(
                 _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
                 _uiEvents.emit(MapUiEvent.StopTracking)
             }
+        }
+    }
+
+
+    fun setRoute(start: LatLng, end: LatLng) {
+        viewModelScope.launch {
+
+            val route = routeRepository.getRoutePoints(start, end)
+
+            if (route.isEmpty()) {
+                _errorEvents.emit(MapUiError.Generic("No route found"))
+                return@launch
+            }
+
+            Log.d("Route", "Fetched route size: ${route.size}")
+
+            routeRepository.setRoute(route)
+
+            _state.update {
+                it.copy(routePoints = route)
+            }
+
+            // 🔥 IMPORTANT: Start tracking AFTER route is ready
+            _uiEvents.emit(MapUiEvent.StartTracking)
         }
     }
 }

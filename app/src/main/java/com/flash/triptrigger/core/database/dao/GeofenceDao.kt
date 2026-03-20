@@ -14,4 +14,12 @@ interface GeofenceDao {
 
     @Query("SELECT * FROM geofences")
     suspend fun getAll(): List<GeofenceEntity>
+
+    // ✅ Delete single geofence
+    @Query("DELETE FROM geofences WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    // ✅ Delete all (reset)
+    @Query("DELETE FROM geofences")
+    suspend fun deleteAll()
 }

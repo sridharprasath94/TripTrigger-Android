@@ -31,4 +31,12 @@ class MapRepositoryImpl(
         // Temporary stub until Room is fully implemented
         return emptyList()
     }
+
+    override suspend fun deleteGeofence(id: String) {
+        geofenceDao.deleteById(id = id)
+    }
+
+    override suspend fun clearGeofences() {
+        geofenceDao.deleteAll()
+    }
 }

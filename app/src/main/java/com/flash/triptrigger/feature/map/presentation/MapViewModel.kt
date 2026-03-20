@@ -1,12 +1,15 @@
 package com.flash.triptrigger.feature.map.presentation
 
 import android.location.Location
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.feature.map.domain.model.Geofence
 import com.flash.triptrigger.feature.map.domain.usecase.AddGeofenceUseCase
+import com.flash.triptrigger.feature.map.domain.usecase.DeleteGeofenceUseCase
+import com.flash.triptrigger.feature.map.domain.usecase.GetGeofencesUseCase
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
@@ -19,11 +22,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class MapViewModel @Inject constructor(
+    private val getGeofencesUseCase: GetGeofencesUseCase,
     private val addGeofenceUseCase: AddGeofenceUseCase,
+    private val deleteGeofenceUseCase: DeleteGeofenceUseCase,
     private val locationProvider: LocationProvider
 ) : ViewModel() {
 
@@ -47,12 +53,21 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnLoadMap -> {
+                loadGeofences()
                 startLocationUpdates()
             }
 
             is MapIntent.OnRemoveGeofence -> {
                 removeGeofence(intent.id)
             }
+        }
+    }
+
+    private fun loadGeofences() {
+        viewModelScope.launch {
+            val geofences = getGeofencesUseCase()
+            Log.d("MapScreen", "Geofences count ${geofences.count()}")
+            _state.update { it.copy(geofences = geofences) }
         }
     }
 
@@ -67,9 +82,9 @@ class MapViewModel @Inject constructor(
 
             addGeofenceUseCase(newGeofence)
 
-            _state.value = _state.value.copy(
-                geofences = _state.value.geofences + newGeofence
-            )
+            _state.update {
+                it.copy(geofences = it.geofences + newGeofence)
+            }
         }
     }
 
@@ -90,6 +105,7 @@ class MapViewModel @Inject constructor(
                         }
 
                         LocationResult.Unavailable -> {
+                            _errorEvents.emit(MapUiError.LocationUnavailable)
                         }
 
                         is LocationResult.Error -> {
@@ -104,17 +120,17 @@ class MapViewModel @Inject constructor(
         val latLng = LatLng(location.latitude, location.longitude)
 
         // Update current user location
-        _state.value = _state.value.copy(
-            userLocation = latLng
-        )
+        _state.update {
+            it.copy(userLocation = latLng)
+        }
 
         // Check geofences
         checkGeofences(location)
     }
 
     private suspend fun checkGeofences(location: Location) {
-
-        _state.value.geofences.forEach { geofence ->
+        val geofences = _state.value.geofences
+        geofences.forEach { geofence ->
 
             val result = FloatArray(1)
 
@@ -143,10 +159,14 @@ class MapViewModel @Inject constructor(
     }
 
     private fun removeGeofence(id: String) {
-        _state.value = _state.value.copy(
-            geofences = _state.value.geofences.filterNot { it.id == id }
-        )
+        viewModelScope.launch {
+            deleteGeofenceUseCase.invoke(id)
 
-        _enteredGeofenceIds.remove(id)
+            _state.update {
+                it.copy(geofences = it.geofences.filterNot { gf -> gf.id == id })
+            }
+
+            _enteredGeofenceIds.remove(id)
+        }
     }
 }

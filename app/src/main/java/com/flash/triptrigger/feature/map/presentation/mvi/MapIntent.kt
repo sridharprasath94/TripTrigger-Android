@@ -16,6 +16,9 @@ sealed class MapIntent {
     data class OnStartLocationSelected(val latLng: LatLng) : MapIntent()
     data class OnDestinationLocationSelected(val latLng: LatLng) : MapIntent()
 
+    // 📍 Fetch place details (from placeId)
+    data class OnFetchPlaceForStart(val placeId: String) : MapIntent()
+    data class OnFetchPlaceForDestination(val placeId: String) : MapIntent()
     // 🧭 Route
     object OnFetchRoute : MapIntent()
     object OnClearRoute : MapIntent()
@@ -23,6 +26,7 @@ sealed class MapIntent {
     // 📌 Geofence
     data class OnAddGeofence(val latLng: LatLng) : MapIntent()
     data class OnRemoveGeofence(val id: String) : MapIntent()
+
 
     // 🚀 Tracking
     object OnStartTracking : MapIntent()

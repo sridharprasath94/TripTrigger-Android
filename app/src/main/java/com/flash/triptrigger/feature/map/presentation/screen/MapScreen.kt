@@ -192,16 +192,10 @@ fun MapScreen(
                                     viewModel.onSearchQueryChanged(query, SearchType.START)
                                 },
                                 predictions = state.startSearchResults,
-                                onPlaceSelected = { latLng, name ->
-                                    viewModel.processIntent(MapIntent.OnStartLocationSelected(latLng))
+                                onPlaceSelected = { placeId, name ->
+                                    viewModel.processIntent(MapIntent.OnFetchPlaceForStart(placeId))
                                     startLocationLabel = name
                                     isEditingStart = false
-
-                                    scope.launch {
-                                        cameraPositionState.animate(
-                                            CameraUpdateFactory.newLatLngZoom(latLng, 16f)
-                                        )
-                                    }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -235,19 +229,8 @@ fun MapScreen(
                                     viewModel.onSearchQueryChanged(query, SearchType.DESTINATION)
                                 },
                                 predictions = state.destinationSearchResults,
-                                onPlaceSelected = { latLng, _ ->
-                                    viewModel.processIntent(
-                                        MapIntent.OnDestinationLocationSelected(
-                                            latLng
-                                        )
-                                    )
-                                    viewModel.processIntent(MapIntent.OnFetchRoute)
-
-                                    scope.launch {
-                                        cameraPositionState.animate(
-                                            CameraUpdateFactory.newLatLngZoom(latLng, 16f)
-                                        )
-                                    }
+                                onPlaceSelected = { placeId, _ ->
+                                    viewModel.processIntent(MapIntent.OnFetchPlaceForDestination(placeId))
                                 }
                             )
                         }

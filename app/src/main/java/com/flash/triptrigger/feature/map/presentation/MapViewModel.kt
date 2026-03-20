@@ -148,6 +148,14 @@ class MapViewModel @Inject constructor(
                 }
             }
 
+            is MapIntent.OnFetchPlaceForStart -> {
+                fetchPlaceForStart(intent.placeId)
+            }
+
+            is MapIntent.OnFetchPlaceForDestination -> {
+                fetchPlaceForDestination(intent.placeId)
+            }
+
             is MapIntent.OnFetchRoute -> {
                 val start = _state.value.startLocation
                 val end = _state.value.destinationLocation
@@ -311,6 +319,52 @@ class MapViewModel @Inject constructor(
             if (_state.value.geofences.isEmpty()) {
                 _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
                 _uiEvents.emit(MapUiEvent.StopTracking)
+            }
+        }
+    }
+
+    private fun fetchPlaceForStart(placeId: String) {
+        viewModelScope.launch {
+            try {
+                val latLng = placesRepository.getPlaceLatLng(placeId)
+
+                latLng?.let { location ->
+                    _state.update { state ->
+                        state.copy(
+                            startLocation = location,
+                            startSearchResults = emptyList(),
+                            startQuery = ""
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
+            }
+        }
+    }
+
+    private fun fetchPlaceForDestination(placeId: String) {
+        viewModelScope.launch {
+            try {
+                val latLng = placesRepository.getPlaceLatLng(placeId)
+
+                latLng?.let { location ->
+                    _state.update {
+                        it.copy(
+                            destinationLocation = location,
+                            destinationSearchResults = emptyList(),
+                            destinationQuery = ""
+                        )
+                    }
+
+                    // Automatically fetch route when destination is set
+                    val start = _state.value.startLocation
+                    if (start != null) {
+                        setRoute(start, latLng)
+                    }
+                }
+            } catch (e: Exception) {
+                _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
             }
         }
     }

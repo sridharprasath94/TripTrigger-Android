@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.model.AutocompletePrediction
 
 @Composable
@@ -24,7 +25,7 @@ fun SearchBar(
     enabled: Boolean = true,
     onQueryChanged: (String) -> Unit,
     predictions: List<AutocompletePrediction>,
-    onPlaceSelected: (LatLng, String) -> Unit
+    onPlaceSelected: (String, String) -> Unit
 ) {
     var query by remember(initialText) { mutableStateOf(initialText) }
 
@@ -41,25 +42,25 @@ fun SearchBar(
             enabled = enabled
         )
 
-        predictions.forEach { prediction ->
-            Text(
-                text = prediction.getFullText(null).toString(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-
-                        onPlaceSelected(
-                            LatLng(0.0, 0.0), // placeholder, actual fetch should be done in ViewModel
-                            prediction.getFullText(null).toString()
-                        )
-
-                        // Clear predictions and update query as before
-                        // Note: query is updated here to prediction text
-                        // predictions list is managed outside now
-                        query = prediction.getFullText(null).toString()
-                    }
-                    .padding(12.dp)
-            )
+        if (predictions.isNotEmpty()) {
+            LazyColumn {
+                items(predictions) { prediction ->
+                    val text = prediction.getFullText(null).toString()
+                    Text(
+                        text = text,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onPlaceSelected(
+                                    prediction.placeId,
+                                    text
+                                )
+                                query = text
+                            }
+                            .padding(12.dp)
+                    )
+                }
+            }
         }
     }
 }

@@ -12,6 +12,7 @@ import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.Polyline
 
 @Composable
 fun MapContent(
@@ -72,6 +73,14 @@ fun MapContent(
                 fillColor = Color.Blue.copy(alpha = 0.2f),
                 strokeColor = Color.Blue,
                 strokeWidth = 2f
+            )
+        }
+
+        if (state.routePoints.isNotEmpty()) {
+            Polyline(
+                points = state.routePoints,
+                color = Color.Green,
+                width = 8f
             )
         }
     }

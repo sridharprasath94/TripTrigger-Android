@@ -7,6 +7,7 @@ import android.location.Location
 import android.os.IBinder
 import android.util.Log
 import com.flash.triptrigger.core.location.domain.repository.GeofenceRepository
+import com.flash.triptrigger.core.location.domain.repository.RouteRepository
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.core.notification.NotificationHelper
@@ -29,6 +30,9 @@ class TrackingService : Service() {
 
     @Inject
     lateinit var geofenceRepository: GeofenceRepository
+
+    @Inject
+    lateinit var routeRepository: RouteRepository
 
     @Inject
     lateinit var notificationHelper: NotificationHelper
@@ -79,9 +83,37 @@ class TrackingService : Service() {
 
     private suspend fun checkGeofences(location: Location) {
         val geofences = geofenceRepository.getGeofences()
-        geofences.forEach { geofence ->
-            val result = FloatArray(1)
+        val routePoints = routeRepository.getRoute()
+        Log.d(TAG, "Route points count: ${routePoints.size}")
+        routePoints.take(5).forEachIndexed { index, point ->
+            Log.d(TAG, "RoutePoint[$index]: lat=${point.latitude}, lng=${point.longitude}")
+        }
+        if (routePoints.isEmpty()) {
+            Log.d(TAG, "No route points available. Skipping geofence check")
+            return
+        }
 
+        geofences.forEach {
+
+            Log.d(TAG, "Geofence: id=${it.id}, lat=${it.lat}, lng=${it.lng}")
+        }
+        val filteredGeofences = geofences.filter { geofence ->
+            routePoints.any { point ->
+                val result = FloatArray(1)
+                Location.distanceBetween(
+                    point.latitude,
+                    point.longitude,
+                    geofence.lat,
+                    geofence.lng,
+                    result
+                )
+                result[0] <= 1000 // route proximity threshold
+            }
+        }
+        Log.d(TAG, "Filtered geofences count: ${filteredGeofences.size}")
+
+        filteredGeofences.forEach { geofence ->
+            val result = FloatArray(1)
             Location.distanceBetween(
                 location.latitude,
                 location.longitude,
@@ -90,7 +122,7 @@ class TrackingService : Service() {
                 result
             )
 
-            val isInside = result[0] <= geofence.radius
+            val isInside = result[0] <= geofence.radius + 50
 
             if (isInside && geofence.id !in activeGeofences) {
                 Log.d(TAG, "Entered geofence ${geofence.id}")

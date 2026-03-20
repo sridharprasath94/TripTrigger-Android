@@ -1,7 +1,9 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -15,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flash.triptrigger.core.background.GeofenceWorkScheduler
@@ -96,24 +99,43 @@ fun MapScreen(
         }
     ) { paddingValues ->
 
-        MapContent(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
-            state = state,
-            cameraPositionState = cameraPositionState,
-            hasLocationPermission = hasLocationPermission,
-            onMapClick = { latLng ->
-                viewModel.processIntent(
-                    MapIntent.OnMapClick(
-                        lat = latLng.latitude,
-                        lng = latLng.longitude
-                    )
-                )
-            },
-            onRemoveGeofence = { id ->
-                viewModel.processIntent(MapIntent.OnRemoveGeofence(id))
+        Column {
+            Button(
+                onClick = {
+                    viewModel.processIntent(MapIntent.OnSelectStartPoint)
+                },
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text("Select Start")
             }
-        )
+            Button(
+                onClick = {
+                    viewModel.processIntent(MapIntent.OnSelectDestinationPoint)
+                },
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Text("Select Destination")
+            }
+            MapContent(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                state = state,
+                cameraPositionState = cameraPositionState,
+                hasLocationPermission = hasLocationPermission,
+                onMapClick = { latLng ->
+                    viewModel.processIntent(
+                        MapIntent.OnMapClick(
+                            lat = latLng.latitude,
+                            lng = latLng.longitude
+                        )
+                    )
+                },
+                onRemoveGeofence = { id ->
+                    viewModel.processIntent(MapIntent.OnRemoveGeofence(id))
+                }
+            )
+        }
+
     }
 }

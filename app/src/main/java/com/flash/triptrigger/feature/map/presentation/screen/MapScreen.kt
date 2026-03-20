@@ -1,13 +1,11 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -97,19 +96,30 @@ fun MapScreen(
 
     val userLocation = state.userLocation
 
+    // Handle initial camera move and setting start location with a single LaunchedEffect
     LaunchedEffect(userLocation) {
-        if (userLocation != null && !isInitialCameraMoveDone) {
-            cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngZoom(userLocation, 14f)
-            )
-            isInitialCameraMoveDone = true
+        userLocation?.let {
+            if (!isInitialCameraMoveDone) {
+                cameraPositionState.animate(
+                    CameraUpdateFactory.newLatLngZoom(it, 14f)
+                )
+                isInitialCameraMoveDone = true
+            }
+
+            if (state.startLocation == null) {
+                viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
+            }
         }
     }
 
-    // ✅ Set current location as default start (blue dot behavior)
-    LaunchedEffect(userLocation) {
-        if (userLocation != null && state.startLocation == null) {
-            viewModel.processIntent(MapIntent.OnStartLocationSelected(userLocation))
+    // Animate to destination location only if not in navigation mode
+    LaunchedEffect(state.destinationLocation, state.destinationQuery, isNavigationMode) {
+        if (!isNavigationMode) {
+            state.destinationLocation?.let { destination ->
+                cameraPositionState.animate(
+                    CameraUpdateFactory.newLatLngZoom(destination, 16f)
+                )
+            }
         }
     }
 

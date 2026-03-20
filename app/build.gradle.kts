@@ -81,6 +81,7 @@ dependencies {
     implementation(libs.androidx.google.fonts)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.coil)
+    implementation(libs.google.places)
     implementation(libs.google.maps.compose)
     implementation(libs.maps.utils)
     implementation(libs.play.services.maps)

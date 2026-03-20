@@ -3,13 +3,14 @@ package com.flash.triptrigger.feature.map.presentation.screen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +87,7 @@ fun MapScreen(
             }
         ) { paddingValues ->
 
-            Text(
+            androidx.compose.material3.Text(
                 text = "Location permission is required to use this feature",
                 modifier = Modifier
                     .fillMaxSize()
@@ -102,36 +103,48 @@ fun MapScreen(
         }
     ) { paddingValues ->
 
-        Column {
-            SearchBar(
-                hint = "Start location",
-                onPlaceSelected = { latLng ->
-                    viewModel.processIntent(MapIntent.OnStartSelected(latLng))
-                }
-            )
+        Column(modifier = Modifier.fillMaxSize()) {
 
-            Spacer(modifier = Modifier.height(8.dp))
+            // 🔍 Search Container (floating style)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
 
-            SearchBar(
-                hint = "Destination",
-                onPlaceSelected = { latLng ->
-                    viewModel.processIntent(MapIntent.OnDestinationSelected(latLng))
+                    SearchBar(
+                        hint = "Start location",
+                        onPlaceSelected = { latLng ->
+                            viewModel.processIntent(MapIntent.OnStartLocationSelected(latLng))
+                            viewModel.processIntent(MapIntent.OnFetchRoute)
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    SearchBar(
+                        hint = "Destination",
+                        onPlaceSelected = { latLng ->
+                            viewModel.processIntent(MapIntent.OnDestinationLocationSelected(latLng))
+                            viewModel.processIntent(MapIntent.OnFetchRoute)
+                        }
+                    )
                 }
-            )
+            }
+
+            // 🗺️ Map fills remaining space
             MapContent(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .padding(paddingValues),
                 state = state,
                 cameraPositionState = cameraPositionState,
                 hasLocationPermission = hasLocationPermission,
                 onMapClick = { latLng ->
-                    viewModel.processIntent(
-                        MapIntent.OnMapClick(
-                            lat = latLng.latitude,
-                            lng = latLng.longitude
-                        )
-                    )
+                    viewModel.processIntent(MapIntent.OnMapClick(latLng))
                 },
                 onRemoveGeofence = { id ->
                     viewModel.processIntent(MapIntent.OnRemoveGeofence(id))

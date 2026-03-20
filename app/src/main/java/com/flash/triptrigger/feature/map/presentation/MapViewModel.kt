@@ -1,7 +1,6 @@
 package com.flash.triptrigger.feature.map.presentation
 
 import android.content.Context
-import android.location.Geocoder
 import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -15,14 +14,12 @@ import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
-import com.flash.triptrigger.feature.map.presentation.mvi.SelectionMode
 import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -30,10 +27,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlinx.coroutines.withContext
-import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -71,89 +64,69 @@ class MapViewModel @Inject constructor(
 
     fun processIntent(intent: MapIntent) {
         when (intent) {
-            is MapIntent.OnStartSelected -> {
+            is MapIntent.OnLoadMap -> {
+                startLocationUpdates()
+            }
+
+            is MapIntent.OnMapClick -> {
+                addGeofence(intent.latLng.latitude, intent.latLng.longitude)
+            }
+
+            is MapIntent.OnStartQueryChanged -> {
                 _state.update {
-                    it.copy(startPoint = intent.latLng)
+                    it.copy(startQuery = intent.query)
                 }
             }
 
-            is MapIntent.OnDestinationSelected -> {
+            is MapIntent.OnDestinationQueryChanged -> {
                 _state.update {
-                    it.copy(endPoint = intent.latLng)
+                    it.copy(destinationQuery = intent.query)
                 }
+            }
 
-                val start = _state.value.startPoint
-                val end = intent.latLng
+            is MapIntent.OnStartLocationSelected -> {
+                _state.update {
+                    it.copy(startLocation = intent.latLng)
+                }
+            }
 
-                if (start != null) {
+            is MapIntent.OnDestinationLocationSelected -> {
+                _state.update {
+                    it.copy(destinationLocation = intent.latLng)
+                }
+            }
+
+            is MapIntent.OnFetchRoute -> {
+                val start = _state.value.startLocation
+                val end = _state.value.destinationLocation
+
+                if (start != null && end != null) {
                     setRoute(start, end)
                 } else {
                     viewModelScope.launch {
-                        _errorEvents.emit(MapUiError.Generic("Please select start point first"))
-                    }
-                }
-            }
-            is MapIntent.OnSelectStartPoint -> {
-                _state.update {
-                    it.copy(selectionMode = SelectionMode.START)
-                }
-            }
-
-            is MapIntent.OnSelectDestinationPoint -> {
-                _state.update {
-                    it.copy(selectionMode = SelectionMode.DESTINATION)
-                }
-            }
-            is MapIntent.OnMapClick -> {
-                val point = LatLng(intent.lat, intent.lng)
-
-                when (_state.value.selectionMode) {
-
-                    SelectionMode.START -> {
-                        _state.update {
-                            it.copy(
-                                startPoint = point,
-                                selectionMode = SelectionMode.NONE
-                            )
-                        }
-                    }
-
-                    SelectionMode.DESTINATION -> {
-                        val start = _state.value.startPoint
-
-                        _state.update {
-                            it.copy(
-                                endPoint = point,
-                                selectionMode = SelectionMode.NONE
-                            )
-                        }
-
-                        if (start != null) {
-                            setRoute(start, point)
-                        } else {
-                            viewModelScope.launch {
-                                _errorEvents.emit(MapUiError.Generic("Please select start point first"))
-                            }
-                        }
-                    }
-
-                    else -> {
-                        // fallback: still allow manual geofence if needed
-                        addGeofence(intent.lat, intent.lng)
+                        _errorEvents.emit(MapUiError.Generic("Select start and destination"))
                     }
                 }
             }
 
-            is MapIntent.OnLoadMap -> {
-                startLocationUpdates()
+            is MapIntent.OnAddGeofence -> {
+                addGeofence(intent.latLng.latitude, intent.latLng.longitude)
             }
 
             is MapIntent.OnRemoveGeofence -> {
                 removeGeofence(intent.id)
             }
 
-            is MapIntent.OnSearchRoute -> {
-                searchRoute(intent.start, intent.end)
+            is MapIntent.OnStartTracking -> {
+                viewModelScope.launch {
+                    _uiEvents.emit(MapUiEvent.StartTracking)
+                }
+            }
+
+            is MapIntent.OnStopTracking -> {
+                viewModelScope.launch {
+                    _uiEvents.emit(MapUiEvent.StopTracking)
+                }
             }
         }
     }
@@ -281,58 +254,6 @@ class MapViewModel @Inject constructor(
         }
     }
 
-
-    private fun searchRoute(start: String, end: String) {
-        viewModelScope.launch {
-            try {
-                val startLatLng = geocode(start)
-                val endLatLng = geocode(end)
-
-                if (startLatLng == null || endLatLng == null) {
-                    _errorEvents.emit(MapUiError.Generic("Invalid location"))
-                    return@launch
-                }
-
-                setRoute(startLatLng, endLatLng)
-
-            } catch (e: Exception) {
-                _errorEvents.emit(MapUiError.Generic(e.message ?: "Route error"))
-            }
-        }
-    }
-
-    private suspend fun geocode(address: String): LatLng? {
-        return withContext(Dispatchers.IO) {
-            try {
-                val geocoder = Geocoder(context, Locale.getDefault())
-
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-
-                    // ✅ New API (API 33+)
-                    suspendCancellableCoroutine { continuation ->
-                        geocoder.getFromLocationName(address, 1) { addresses ->
-                            if (continuation.isActive) {
-                                val result = addresses.firstOrNull()?.let {
-                                    LatLng(it.latitude, it.longitude)
-                                }
-                                continuation.resume(result)
-                            }
-                        }
-                    }
-
-                } else {
-                    // ✅ Old API (below 33)
-                    val addresses = geocoder.getFromLocationName(address, 1)
-                    addresses?.firstOrNull()?.let {
-                        LatLng(it.latitude, it.longitude)
-                    }
-                }
-
-            } catch (e: Exception) {
-                null
-            }
-        }
-    }
 
     fun setRoute(start: LatLng, end: LatLng) {
         viewModelScope.launch {

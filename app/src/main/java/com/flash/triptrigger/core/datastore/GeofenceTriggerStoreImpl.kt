@@ -6,7 +6,7 @@ import jakarta.inject.Inject
 import androidx.core.content.edit
 
 class GeofenceTriggerStoreImpl @Inject constructor(
-    @field:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) : GeofenceTriggerStore {
 
     private val prefs = context.getSharedPreferences("geofence_prefs", Context.MODE_PRIVATE)

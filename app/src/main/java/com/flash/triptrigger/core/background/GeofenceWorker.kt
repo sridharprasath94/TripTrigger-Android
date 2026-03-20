@@ -51,9 +51,12 @@ class GeofenceWorker @AssistedInject constructor(
 
                 if (isInside && !triggeredIds.contains(geofence.id)) {
                     notificationHelper.showGeofenceNotification(
-                        "Entered geofence ${geofence.id}"
+                        "Work manager : Entered geofence ${geofence.id}"
                     )
                     triggeredIds.add(geofence.id)
+                } else if (!isInside && triggeredIds.contains(geofence.id)) {
+                    //  RESET when user leaves
+                    triggeredIds.remove(geofence.id)
                 }
             }
 

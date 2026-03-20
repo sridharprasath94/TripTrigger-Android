@@ -23,6 +23,7 @@ import kotlinx.coroutines.channels.awaitClose
 
 interface LocationProvider {
     fun getLocationUpdates(): Flow<LocationResult>
+    suspend fun getCurrentLocation(): LocationResult
 }
 
 class LocationProviderImpl @Inject constructor(
@@ -79,6 +80,34 @@ class LocationProviderImpl @Inject constructor(
 
         awaitClose {
             client.removeLocationUpdates(callback)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    override suspend fun getCurrentLocation(): LocationResult {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasPermission) {
+            return LocationResult.PermissionDenied
+        }
+
+        val client = LocationServices.getFusedLocationProviderClient(context)
+
+        return suspendCancellableCoroutine { cont ->
+            client.lastLocation
+                .addOnSuccessListener { location: Location? ->
+                    if (location != null) {
+                        cont.resume(LocationResult.Success(location))
+                    } else {
+                        cont.resume(LocationResult.Unavailable)
+                    }
+                }
+                .addOnFailureListener {
+                    cont.resume(LocationResult.Error("Failed to get location"))
+                }
         }
     }
 }

@@ -79,6 +79,10 @@ class MapViewModel @Inject constructor(
                     it.copy(geofences = geofences)
                 }
 
+                if (geofences.isEmpty()) {
+                    _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
+                }
+
                 syncManager(geofences) // 🔥 still needed
             }
         }
@@ -180,6 +184,10 @@ class MapViewModel @Inject constructor(
             }
 
             _enteredGeofenceIds.remove(id)
+
+            if (_state.value.geofences.isEmpty()) {
+                _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
+            }
         }
     }
 }

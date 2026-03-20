@@ -18,6 +18,7 @@ sealed class MapIntent {
 
     // 🧭 Route
     object OnFetchRoute : MapIntent()
+    object OnClearRoute : MapIntent()
 
     // 📌 Geofence
     data class OnAddGeofence(val latLng: LatLng) : MapIntent()

@@ -106,6 +106,15 @@ class MapViewModel @Inject constructor(
                 }
             }
 
+            is MapIntent.OnClearRoute -> {
+                _state.update {
+                    it.copy(
+                        routePoints = emptyList(),
+                        destinationLocation = null
+                    )
+                }
+            }
+
             is MapIntent.OnAddGeofence -> {
                 addGeofence(intent.latLng.latitude, intent.latLng.longitude)
             }

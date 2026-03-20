@@ -1,6 +1,5 @@
 package com.flash.triptrigger.feature.map.presentation
 
-import android.content.Context
 import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -19,7 +18,6 @@ import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -31,7 +29,6 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MapViewModel @Inject constructor(
-    @param:ApplicationContext private val context: Context,
     private val observeGeofencesUseCase: ObserveGeofencesUseCase,
     private val addGeofenceUseCase: AddGeofenceUseCase,
     private val deleteGeofenceUseCase: DeleteGeofenceUseCase,

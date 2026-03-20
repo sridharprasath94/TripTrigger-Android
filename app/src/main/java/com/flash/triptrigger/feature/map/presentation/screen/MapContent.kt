@@ -79,7 +79,7 @@ fun MapContent(
         if (state.routePoints.isNotEmpty()) {
             Polyline(
                 points = state.routePoints,
-                color = Color.Green,
+                color = Color.Red,
                 width = 8f
             )
         }

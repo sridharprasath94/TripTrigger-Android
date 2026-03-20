@@ -23,16 +23,19 @@ import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRe
 
 @Composable
 fun SearchBar(
+    modifier: Modifier = Modifier,
     hint: String,
-    onPlaceSelected: (LatLng) -> Unit
+    initialText: String = "",
+    enabled: Boolean = true,
+    onPlaceSelected: (LatLng, String) -> Unit
 ) {
     val context = LocalContext.current
     val placesClient = remember { Places.createClient(context) }
 
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialText) { mutableStateOf(initialText) }
     var predictions by remember { mutableStateOf(listOf<AutocompletePrediction>()) }
 
-    Column {
+    Column(modifier = modifier) {
 
         OutlinedTextField(
             value = query,
@@ -53,7 +56,8 @@ fun SearchBar(
                 }
             },
             label = { Text(hint) },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled
         )
 
         predictions.forEach { prediction ->
@@ -71,7 +75,7 @@ fun SearchBar(
                         placesClient.fetchPlace(placeRequest)
                             .addOnSuccessListener { response ->
                                 response.place.latLng?.let {
-                                    onPlaceSelected(it)
+                                    onPlaceSelected(it, prediction.getFullText(null).toString())
                                 }
                             }
 

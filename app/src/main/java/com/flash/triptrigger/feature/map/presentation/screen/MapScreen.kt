@@ -1,29 +1,41 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.flash.triptrigger.core.background.GeofenceWorkScheduler
 import com.flash.triptrigger.core.notification.NotificationHelper
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.components.SearchBar
@@ -31,7 +43,9 @@ import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.permission.HandlePermissions
 import com.flash.triptrigger.feature.map.presentation.sideeffects.HandleMapSideEffects
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.rememberCameraPositionState
+import kotlinx.coroutines.launch
 
 @Composable
 fun MapScreen(
@@ -40,9 +54,12 @@ fun MapScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cameraPositionState = rememberCameraPositionState()
+    val scope = rememberCoroutineScope()
     var isInitialCameraMoveDone by rememberSaveable { mutableStateOf(false) }
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     var hasNotificationPermission by rememberSaveable { mutableStateOf(false) }
+    var isEditingStart by rememberSaveable { mutableStateOf(false) }
+    var startLocationLabel by rememberSaveable { mutableStateOf("Your location") }
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -65,18 +82,24 @@ fun MapScreen(
     LaunchedEffect(hasLocationPermission) {
         if (hasLocationPermission) {
             viewModel.processIntent(MapIntent.OnLoadMap)
-            GeofenceWorkScheduler.start(context)
         }
     }
 
     val userLocation = state.userLocation
 
     LaunchedEffect(userLocation) {
-        if (!isInitialCameraMoveDone && userLocation != null) {
+        if (userLocation != null && !isInitialCameraMoveDone) {
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLngZoom(userLocation, 14f)
             )
             isInitialCameraMoveDone = true
+        }
+    }
+
+    // ✅ Set current location as default start (blue dot behavior)
+    LaunchedEffect(userLocation) {
+        if (userLocation != null && state.startLocation == null) {
+            viewModel.processIntent(MapIntent.OnStartLocationSelected(userLocation))
         }
     }
 
@@ -87,7 +110,7 @@ fun MapScreen(
             }
         ) { paddingValues ->
 
-            androidx.compose.material3.Text(
+            Text(
                 text = "Location permission is required to use this feature",
                 modifier = Modifier
                     .fillMaxSize()
@@ -114,23 +137,97 @@ fun MapScreen(
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
 
-                    SearchBar(
-                        hint = "Start location",
-                        onPlaceSelected = { latLng ->
-                            viewModel.processIntent(MapIntent.OnStartLocationSelected(latLng))
-                            viewModel.processIntent(MapIntent.OnFetchRoute)
-                        }
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MyLocation,
+                            contentDescription = null,
+                            tint = if (state.userLocation != null) Color(0xFF1E88E5) else Color.Gray,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clickable {
+                                    state.userLocation?.let {
+                                        viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
+                                        startLocationLabel = "Your location"
+                                        isEditingStart = false
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                                        scope.launch {
+                                            cameraPositionState.animate(
+                                                CameraUpdateFactory.newLatLngZoom(it, 16f)
+                                            )
+                                        }
+                                    }
+                                }
+                        )
 
-                    SearchBar(
-                        hint = "Destination",
-                        onPlaceSelected = { latLng ->
-                            viewModel.processIntent(MapIntent.OnDestinationLocationSelected(latLng))
-                            viewModel.processIntent(MapIntent.OnFetchRoute)
-                        }
-                    )
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        SearchBar(
+                            hint = "Your location",
+                            initialText = when {
+                                isEditingStart -> ""
+                                state.startLocation != null -> startLocationLabel
+                                state.userLocation != null -> "Your location"
+                                else -> ""
+                            },
+                            enabled = isEditingStart || state.userLocation == null,
+                            onPlaceSelected = { latLng, name ->
+                                viewModel.processIntent(MapIntent.OnStartLocationSelected(latLng))
+                                startLocationLabel = name
+                                isEditingStart = false
+
+                                scope.launch {
+                                    cameraPositionState.animate(
+                                        CameraUpdateFactory.newLatLngZoom(latLng, 16f)
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (!isEditingStart) {
+                                        isEditingStart = true
+                                    }
+                                }
+                        )
+                    }
+
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+
+                        Icon(
+                            imageVector = Icons.Default.Place,
+                            contentDescription = null,
+                            tint = Color(0xFF1E88E5), // Google blue
+                            modifier = Modifier.size(20.dp)
+                        )
+
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        SearchBar(
+                            hint = "Where to?",
+                            onPlaceSelected = { latLng, _ ->
+                                viewModel.processIntent(
+                                    MapIntent.OnDestinationLocationSelected(
+                                        latLng
+                                    )
+                                )
+
+                                scope.launch {
+                                    cameraPositionState.animate(
+                                        CameraUpdateFactory.newLatLngZoom(latLng, 16f)
+                                    )
+                                }
+                            }
+                        )
+                    }
+
                 }
             }
 
@@ -150,6 +247,36 @@ fun MapScreen(
                     viewModel.processIntent(MapIntent.OnRemoveGeofence(id))
                 }
             )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (state.startLocation != null && state.destinationLocation != null) {
+                Button(
+                    onClick = {
+                        viewModel.processIntent(MapIntent.OnFetchRoute)
+                        viewModel.processIntent(MapIntent.OnStartTracking)
+
+                        state.startLocation?.let { start ->
+                            scope.launch {
+                                val cameraPosition = CameraPosition.Builder()
+                                    .target(start)
+                                    .zoom(16f)
+                                    .tilt(67f)
+                                    .build()
+
+                                cameraPositionState.animate(
+                                    CameraUpdateFactory.newCameraPosition(cameraPosition)
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text("Start Navigation")
+                }
+            }
         }
 
     }

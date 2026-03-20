@@ -71,6 +71,28 @@ class MapViewModel @Inject constructor(
 
     fun processIntent(intent: MapIntent) {
         when (intent) {
+            is MapIntent.OnStartSelected -> {
+                _state.update {
+                    it.copy(startPoint = intent.latLng)
+                }
+            }
+
+            is MapIntent.OnDestinationSelected -> {
+                _state.update {
+                    it.copy(endPoint = intent.latLng)
+                }
+
+                val start = _state.value.startPoint
+                val end = intent.latLng
+
+                if (start != null) {
+                    setRoute(start, end)
+                } else {
+                    viewModelScope.launch {
+                        _errorEvents.emit(MapUiError.Generic("Please select start point first"))
+                    }
+                }
+            }
             is MapIntent.OnSelectStartPoint -> {
                 _state.update {
                     it.copy(selectionMode = SelectionMode.START)

@@ -1,7 +1,9 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
@@ -23,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flash.triptrigger.core.background.GeofenceWorkScheduler
 import com.flash.triptrigger.core.notification.NotificationHelper
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
+import com.flash.triptrigger.feature.map.presentation.components.SearchBar
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.permission.HandlePermissions
 import com.flash.triptrigger.feature.map.presentation.sideeffects.HandleMapSideEffects
@@ -100,22 +103,21 @@ fun MapScreen(
     ) { paddingValues ->
 
         Column {
-            Button(
-                onClick = {
-                    viewModel.processIntent(MapIntent.OnSelectStartPoint)
-                },
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text("Select Start")
-            }
-            Button(
-                onClick = {
-                    viewModel.processIntent(MapIntent.OnSelectDestinationPoint)
-                },
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text("Select Destination")
-            }
+            SearchBar(
+                hint = "Start location",
+                onPlaceSelected = { latLng ->
+                    viewModel.processIntent(MapIntent.OnStartSelected(latLng))
+                }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SearchBar(
+                hint = "Destination",
+                onPlaceSelected = { latLng ->
+                    viewModel.processIntent(MapIntent.OnDestinationSelected(latLng))
+                }
+            )
             MapContent(
                 modifier = Modifier
                     .fillMaxSize()

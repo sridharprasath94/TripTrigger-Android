@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.flash.triptrigger.core.background.GeofenceWorkScheduler
 import com.flash.triptrigger.core.notification.NotificationHelper
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
@@ -57,6 +58,7 @@ fun MapScreen(
     LaunchedEffect(hasLocationPermission) {
         if (hasLocationPermission) {
             viewModel.processIntent(MapIntent.OnLoadMap)
+            GeofenceWorkScheduler.start(context)
         }
     }
 

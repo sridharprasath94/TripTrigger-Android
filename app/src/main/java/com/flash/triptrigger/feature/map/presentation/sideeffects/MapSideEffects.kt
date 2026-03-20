@@ -1,4 +1,5 @@
 package com.flash.triptrigger.feature.map.presentation.sideeffects
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -6,6 +7,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import com.flash.triptrigger.core.background.GeofenceWorkScheduler
 import kotlinx.coroutines.launch
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
@@ -20,6 +22,7 @@ fun HandleMapSideEffects(
     hasNotificationPermission: () -> Boolean,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
 
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -41,7 +44,7 @@ fun HandleMapSideEffects(
                 viewModel.uiEvents.collect { event ->
                     when (event) {
                         is MapUiEvent.GeofenceEntered -> {
-                            val message = "Entered geofence ${event.geofenceId}"
+                            val message = "Map screen : Entered geofence ${event.geofenceId}"
 
                             // Snackbar
                             snackbarHostState.showSnackbar(message)
@@ -50,6 +53,10 @@ fun HandleMapSideEffects(
                                 // System Notification
                                 notificationHelper.showGeofenceNotification(message)
                             }
+                        }
+
+                        is MapUiEvent.StopGeofenceWorker -> {
+                            GeofenceWorkScheduler.stop(context)
                         }
                     }
                 }

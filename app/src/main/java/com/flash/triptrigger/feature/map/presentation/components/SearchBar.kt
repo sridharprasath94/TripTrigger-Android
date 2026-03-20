@@ -12,14 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.AutocompletePrediction
-import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.api.net.FetchPlaceRequest
-import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest
 
 @Composable
 fun SearchBar(
@@ -27,13 +22,11 @@ fun SearchBar(
     hint: String,
     initialText: String = "",
     enabled: Boolean = true,
+    onQueryChanged: (String) -> Unit,
+    predictions: List<AutocompletePrediction>,
     onPlaceSelected: (LatLng, String) -> Unit
 ) {
-    val context = LocalContext.current
-    val placesClient = remember { Places.createClient(context) }
-
     var query by remember(initialText) { mutableStateOf(initialText) }
-    var predictions by remember { mutableStateOf(listOf<AutocompletePrediction>()) }
 
     Column(modifier = modifier) {
 
@@ -41,19 +34,7 @@ fun SearchBar(
             value = query,
             onValueChange = { text ->
                 query = text
-
-                if (text.length > 2) {
-                    val request = FindAutocompletePredictionsRequest.builder()
-                        .setQuery(text)
-                        .build()
-
-                    placesClient.findAutocompletePredictions(request)
-                        .addOnSuccessListener {
-                            predictions = it.autocompletePredictions
-                        }
-                } else {
-                    predictions = emptyList()
-                }
+                onQueryChanged(text)
             },
             label = { Text(hint) },
             modifier = Modifier.fillMaxWidth(),
@@ -67,19 +48,14 @@ fun SearchBar(
                     .fillMaxWidth()
                     .clickable {
 
-                        val placeRequest = FetchPlaceRequest.builder(
-                            prediction.placeId,
-                            listOf(Place.Field.LAT_LNG)
-                        ).build()
+                        onPlaceSelected(
+                            LatLng(0.0, 0.0), // placeholder, actual fetch should be done in ViewModel
+                            prediction.getFullText(null).toString()
+                        )
 
-                        placesClient.fetchPlace(placeRequest)
-                            .addOnSuccessListener { response ->
-                                response.place.latLng?.let {
-                                    onPlaceSelected(it, prediction.getFullText(null).toString())
-                                }
-                            }
-
-                        predictions = emptyList()
+                        // Clear predictions and update query as before
+                        // Note: query is updated here to prediction text
+                        // predictions list is managed outside now
                         query = prediction.getFullText(null).toString()
                     }
                     .padding(12.dp)

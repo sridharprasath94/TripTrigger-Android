@@ -1,4 +1,5 @@
 package com.flash.triptrigger.feature.map.presentation.screen
+
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 
@@ -45,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.flash.triptrigger.core.notification.NotificationHelper
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
+import com.flash.triptrigger.feature.map.presentation.SearchType
 import com.flash.triptrigger.feature.map.presentation.components.SearchBar
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
 import com.flash.triptrigger.feature.map.presentation.permission.HandlePermissions
@@ -158,7 +160,11 @@ fun MapScreen(
                                     .size(20.dp)
                                     .clickable {
                                         state.userLocation?.let {
-                                            viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
+                                            viewModel.processIntent(
+                                                MapIntent.OnStartLocationSelected(
+                                                    it
+                                                )
+                                            )
                                             startLocationLabel = "Your location"
                                             isEditingStart = false
 
@@ -182,6 +188,10 @@ fun MapScreen(
                                     else -> ""
                                 },
                                 enabled = isEditingStart || state.userLocation == null,
+                                onQueryChanged = { query ->
+                                    viewModel.onSearchQueryChanged(query, SearchType.START)
+                                },
+                                predictions = state.startSearchResults,
                                 onPlaceSelected = { latLng, name ->
                                     viewModel.processIntent(MapIntent.OnStartLocationSelected(latLng))
                                     startLocationLabel = name
@@ -221,6 +231,10 @@ fun MapScreen(
 
                             SearchBar(
                                 hint = "Where to?",
+                                onQueryChanged = { query ->
+                                    viewModel.onSearchQueryChanged(query, SearchType.DESTINATION)
+                                },
+                                predictions = state.destinationSearchResults,
                                 onPlaceSelected = { latLng, _ ->
                                     viewModel.processIntent(
                                         MapIntent.OnDestinationLocationSelected(

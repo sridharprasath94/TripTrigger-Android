@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flash.triptrigger.core.location.domain.model.Geofence
+import com.flash.triptrigger.core.location.domain.repository.PlacesRepository
 import com.flash.triptrigger.core.location.domain.repository.RouteRepository
 import com.flash.triptrigger.core.location.geofence.GeofenceManager
 import com.flash.triptrigger.core.location.model.LocationResult
@@ -18,15 +19,26 @@ import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class SearchType {
+    START,
+    DESTINATION
+}
+
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class MapViewModel @Inject constructor(
     private val observeGeofencesUseCase: ObserveGeofencesUseCase,
@@ -34,7 +46,8 @@ class MapViewModel @Inject constructor(
     private val deleteGeofenceUseCase: DeleteGeofenceUseCase,
     private val locationProvider: LocationProvider,
     private val geofenceManager: GeofenceManager,
-    private val routeRepository: RouteRepository
+    private val routeRepository: RouteRepository,
+    private val placesRepository: PlacesRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
@@ -50,8 +63,44 @@ class MapViewModel @Inject constructor(
     private val _enteredGeofenceIds = mutableSetOf<String>()
     private var isLocationUpdatesStarted = false
 
+    private val searchQuery = MutableStateFlow("")
+
     init {
         loadGeofences()
+        viewModelScope.launch {
+            searchQuery
+                .onEach { query ->
+                    if (query.isBlank()) {
+                        _state.update {
+                            when (it.activeSearchType) {
+                                SearchType.START -> it.copy(startSearchResults = emptyList())
+                                SearchType.DESTINATION -> it.copy(destinationSearchResults = emptyList())
+                                else -> it
+                            }
+                        }
+                    }
+                }
+                .debounce(500)
+                .filter { it.length >= 3 }
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    val results = placesRepository.searchPlaces(query)
+
+                    _state.update {
+                        when (it.activeSearchType) {
+                            SearchType.START -> it.copy(startSearchResults = results)
+                            SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
+                            else -> it
+                        }
+                    }
+                }
+        }
+    }
+
+
+    fun onSearchQueryChanged(query: String, type: SearchType) {
+        _state.update { it.copy(activeSearchType = type) }
+        searchQuery.value = query
     }
 
     private fun syncManager(geofences: List<Geofence>) {
@@ -83,13 +132,19 @@ class MapViewModel @Inject constructor(
 
             is MapIntent.OnStartLocationSelected -> {
                 _state.update {
-                    it.copy(startLocation = intent.latLng)
+                    it.copy(
+                        startLocation = intent.latLng,
+                        startSearchResults = emptyList()
+                    )
                 }
             }
 
             is MapIntent.OnDestinationLocationSelected -> {
                 _state.update {
-                    it.copy(destinationLocation = intent.latLng)
+                    it.copy(
+                        destinationLocation = intent.latLng,
+                        destinationSearchResults = emptyList()
+                    )
                 }
             }
 

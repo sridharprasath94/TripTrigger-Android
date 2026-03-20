@@ -5,9 +5,12 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.flash.triptrigger.core.database.entity.GeofenceEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface GeofenceDao {
+    @Query("SELECT * FROM geofences")
+    fun observeAll(): Flow<List<GeofenceEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(geofence: GeofenceEntity)

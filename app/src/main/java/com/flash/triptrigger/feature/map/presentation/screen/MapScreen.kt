@@ -1,5 +1,7 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
+import android.location.Location
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,10 +50,12 @@ import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.SearchType
 import com.flash.triptrigger.feature.map.presentation.components.SearchBar
 import com.flash.triptrigger.feature.map.presentation.mvi.MapIntent
+import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.presentation.permission.HandlePermissions
 import com.flash.triptrigger.feature.map.presentation.sideeffects.HandleMapSideEffects
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
 
@@ -67,7 +71,7 @@ fun MapScreen(
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     var hasNotificationPermission by rememberSaveable { mutableStateOf(false) }
     var isEditingStart by rememberSaveable { mutableStateOf(false) }
-    var startLocationLabel by rememberSaveable { mutableStateOf("Your location") }
+    var startLocationLabel by rememberSaveable { mutableStateOf("") }
     var isNavigationMode by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -150,117 +154,49 @@ fun MapScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
             if (!isNavigationMode) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    shape = MaterialTheme.shapes.large
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = if (isNavigationMode) Icons.Default.DirectionsCar else Icons.Default.MyLocation,
-                                contentDescription = null,
-                                tint = if (state.userLocation != null) Color(0xFF1E88E5) else Color.Gray,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clickable {
-                                        state.userLocation?.let {
-                                            viewModel.processIntent(
-                                                MapIntent.OnStartLocationSelected(
-                                                    it
-                                                )
-                                            )
-                                            startLocationLabel = "Your location"
-                                            isEditingStart = false
-
-                                            scope.launch {
-                                                cameraPositionState.animate(
-                                                    CameraUpdateFactory.newLatLngZoom(it, 16f)
-                                                )
-                                            }
-                                        }
-                                    }
+                TopSearchLocationBar(
+                    state = state,
+                    isEditingStartLocation = isEditingStart,
+                    startLocationLabel = startLocationLabel,
+                    onStartLocationEdit = {
+                        isEditingStart = it
+                    },
+                    onSearchStart = { query ->
+                        viewModel.processIntent(
+                            MapIntent.OnSearchQueryChanged(
+                                query,
+                                SearchType.START
                             )
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            SearchBar(
-                                hint = "Your location",
-                                initialText = when {
-                                    isEditingStart -> ""
-                                    state.startLocation != null -> startLocationLabel
-                                    state.userLocation != null -> "Your location"
-                                    else -> ""
-                                },
-                                enabled = isEditingStart || state.userLocation == null,
-                                onQueryChanged = { query ->
-                                    viewModel.processIntent(
-                                        MapIntent.OnSearchQueryChanged(
-                                            query,
-                                            SearchType.START
-                                        )
-                                    )
-                                },
-                                predictions = state.startSearchResults,
-                                onPlaceSelected = { placeId, name ->
-                                    viewModel.processIntent(MapIntent.OnFetchPlaceForStart(placeId))
-                                    startLocationLabel = name
-                                    isEditingStart = false
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (!isEditingStart) {
-                                            isEditingStart = true
-                                        }
-                                    }
+                        )
+                    },
+                    onSearchDestination = { query ->
+                        viewModel.processIntent(
+                            MapIntent.OnSearchQueryChanged(
+                                query,
+                                SearchType.DESTINATION
                             )
+                        )
+                    },
+                    onStartPlaceSelected = { placeId, name ->
+                        viewModel.processIntent(MapIntent.OnFetchPlaceForStart(placeId))
+                        startLocationLabel = name
+                    },
+                    onDestinationPlaceSelected = { placeId ->
+                        viewModel.processIntent(MapIntent.OnFetchPlaceForDestination(placeId))
+                    },
+                    onCurrentLocationClick = {
+                        state.userLocation?.let {
+                            viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
+                            startLocationLabel = "Your Location"
+                            isEditingStart = false
+                            scope.launch {
+                                cameraPositionState.animate(
+                                    CameraUpdateFactory.newLatLngZoom(it, 16f)
+                                )
+                            }
                         }
-
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-
-                            Icon(
-                                imageVector = Icons.Default.Place,
-                                contentDescription = null,
-                                tint = Color(0xFF1E88E5), // Google blue
-                                modifier = Modifier.size(20.dp)
-                            )
-
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            SearchBar(
-                                hint = "Where to?",
-                                onQueryChanged = { query ->
-                                    viewModel.processIntent(
-                                        MapIntent.OnSearchQueryChanged(
-                                            query,
-                                            SearchType.DESTINATION
-                                        )
-                                    )
-                                },
-                                predictions = state.destinationSearchResults,
-                                onPlaceSelected = { placeId, _ ->
-                                    viewModel.processIntent(
-                                        MapIntent.OnFetchPlaceForDestination(
-                                            placeId
-                                        )
-                                    )
-                                }
-                            )
-                        }
-
                     }
-                }
+                )
             }
 
             // 🗺️ Map fills remaining space
@@ -284,94 +220,193 @@ fun MapScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (state.startLocation != null && state.destinationLocation != null) {
-                Button(
-                    onClick = {
+                NavigationButton(
+                    isNavigationMode = isNavigationMode,
+                    state = state,
+                    cameraPositionState = cameraPositionState,
+                    scope = scope,
+                    onStartNavigation = {
                         viewModel.processIntent(MapIntent.OnFetchRoute)
                         viewModel.processIntent(MapIntent.OnStartTracking)
                         isNavigationMode = true
-
-                        state.startLocation?.let { start ->
-                            scope.launch {
-                                val bearing = if (state.routePoints.size >= 2) {
-                                    val startPoint = state.routePoints[0]
-                                    val nextPoint = state.routePoints[1]
-                                    val results = FloatArray(2)
-                                    android.location.Location.distanceBetween(
-                                        startPoint.latitude,
-                                        startPoint.longitude,
-                                        nextPoint.latitude,
-                                        nextPoint.longitude,
-                                        results
-                                    )
-                                    results[1]
-                                } else {
-                                    0f
-                                }
-
-                                val cameraPosition = CameraPosition.Builder()
-                                    .target(start)
-                                    .zoom(17f)
-                                    .tilt(67f)
-                                    .bearing(bearing)
-                                    .build()
-
-                                cameraPositionState.animate(
-                                    CameraUpdateFactory.newCameraPosition(cameraPosition)
-                                )
-                            }
-                        }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isNavigationMode) {
-                                Icon(
-                                    imageVector = Icons.Default.DirectionsCar,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                            }
-
-                            Text(if (isNavigationMode) "Navigating" else "Start Navigation")
-                        }
-
-                        if (isNavigationMode) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Stop Navigation",
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 8.dp)
-                                    .size(20.dp)
-                                    .clickable {
-                                        isNavigationMode = false
-
-                                        // Clear route + destination
-                                        viewModel.processIntent(MapIntent.OnClearRoute)
-
-                                        scope.launch {
-                                            state.startLocation?.let {
-                                                cameraPositionState.animate(
-                                                    CameraUpdateFactory.newLatLngZoom(it, 14f)
-                                                )
-                                            }
-                                        }
-                                    }
-                            )
-                        }
+                    onStopNavigation = {
+                        isNavigationMode = false
+                        viewModel.processIntent(MapIntent.OnClearRoute)
                     }
-                }
+                )
             }
         }
 
+    }
+}
+
+@Composable
+private fun NavigationButton(
+    isNavigationMode: Boolean,
+    state: MapUiState,
+    cameraPositionState: CameraPositionState,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onStartNavigation: () -> Unit,
+    onStopNavigation: () -> Unit
+) {
+    Button(
+        onClick = {
+            onStartNavigation()
+
+            state.startLocation?.let { start ->
+                scope.launch {
+                    val bearing = if (state.routePoints.size >= 2) {
+                        val startPoint = state.routePoints[0]
+                        val nextPoint = state.routePoints[1]
+                        val results = FloatArray(2)
+                        Location.distanceBetween(
+                            startPoint.latitude,
+                            startPoint.longitude,
+                            nextPoint.latitude,
+                            nextPoint.longitude,
+                            results
+                        )
+                        results[1]
+                    } else {
+                        0f
+                    }
+
+                    val cameraPosition = CameraPosition.Builder()
+                        .target(start)
+                        .zoom(17f)
+                        .tilt(67f)
+                        .bearing(bearing)
+                        .build()
+
+                    cameraPositionState.animate(
+                        CameraUpdateFactory.newCameraPosition(cameraPosition)
+                    )
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isNavigationMode) {
+                    Icon(
+                        imageVector = Icons.Default.DirectionsCar,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+
+                Text(if (isNavigationMode) "Navigating" else "Start Navigation")
+            }
+
+            if (isNavigationMode) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Stop Navigation",
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 8.dp)
+                        .size(20.dp)
+                        .clickable {
+                            onStopNavigation()
+
+                            scope.launch {
+                                state.startLocation?.let {
+                                    cameraPositionState.animate(
+                                        CameraUpdateFactory.newLatLngZoom(it, 14f)
+                                    )
+                                }
+                            }
+                        }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopSearchLocationBar(
+    state: MapUiState,
+    isEditingStartLocation: Boolean,
+    startLocationLabel: String,
+    onStartLocationEdit: (Boolean) -> Unit,
+    onSearchStart: (String) -> Unit,
+    onSearchDestination: (String) -> Unit,
+    onStartPlaceSelected: (String, String) -> Unit,
+    onDestinationPlaceSelected: (String) -> Unit,
+    onCurrentLocationClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MyLocation,
+                    contentDescription = null,
+                    tint = if (state.userLocation != null) Color(0xFF1E88E5) else Color.Gray,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable { onCurrentLocationClick() }
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Log.d("MapScreen", "Start location label $startLocationLabel")
+                SearchBar(
+                    hint = "Your location",
+                    initialText = when {
+                        state.startLocation != state.userLocation -> startLocationLabel
+                        else -> ""
+                    },
+                    enabled = isEditingStartLocation,
+                    onQueryChanged = onSearchStart,
+                    predictions = state.startSearchResults,
+                    onPlaceSelected = onStartPlaceSelected,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (!isEditingStartLocation) {
+                                onStartLocationEdit(true)
+                            }
+                        }
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Place,
+                    contentDescription = null,
+                    tint = Color(0xFF1E88E5),
+                    modifier = Modifier.size(20.dp)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                SearchBar(
+                    hint = "Where to?",
+                    onQueryChanged = onSearchDestination,
+                    predictions = state.destinationSearchResults,
+                    onPlaceSelected = { placeId, _ -> onDestinationPlaceSelected(placeId) }
+                )
+            }
+        }
     }
 }

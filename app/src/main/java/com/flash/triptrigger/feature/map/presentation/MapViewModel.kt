@@ -166,7 +166,6 @@ class MapViewModel @Inject constructor(
         }
     }
 
-
     private fun syncManager(geofences: List<Geofence>) {
         geofenceManager.clearAllGeofences()
         geofences.forEach { geofenceManager.addGeofence(it) }

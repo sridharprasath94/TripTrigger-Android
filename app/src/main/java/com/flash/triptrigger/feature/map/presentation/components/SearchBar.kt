@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.libraries.places.api.model.AutocompletePrediction
 
@@ -95,4 +96,20 @@ fun SearchBar(
             }
         }
     }
+}
+
+
+@Preview(showBackground = true)
+@Composable
+private fun SearchBarPreview() {
+    val dummyPredictions = listOf<AutocompletePrediction>()
+
+    SearchBar(
+        hint = "Search location",
+        initialText = "Berlin",
+        enabled = true,
+        onQueryChanged = {},
+        predictions = dummyPredictions,
+        onPlaceSelected = { _, _ -> }
+    )
 }

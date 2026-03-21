@@ -113,7 +113,7 @@ fun MapScreen(
     }
 
     // Animate to destination location only if not in navigation mode
-    LaunchedEffect(state.destinationLocation, state.destinationQuery, isNavigationMode) {
+    LaunchedEffect(state.destinationLocation, isNavigationMode) {
         if (!isNavigationMode) {
             state.destinationLocation?.let { destination ->
                 cameraPositionState.animate(

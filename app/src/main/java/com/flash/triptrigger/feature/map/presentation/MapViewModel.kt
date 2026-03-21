@@ -104,19 +104,13 @@ class MapViewModel @Inject constructor(
 
             is MapIntent.OnStartLocationSelected -> {
                 _state.updateState {
-                    it.copy(
-                        startLocation = intent.latLng,
-                        startSearchResults = emptyList()
-                    )
+                    it.copy(startLocation = intent.latLng).clearStartSearch()
                 }
             }
 
             is MapIntent.OnDestinationLocationSelected -> {
                 _state.updateState {
-                    it.copy(
-                        destinationLocation = intent.latLng,
-                        destinationSearchResults = emptyList()
-                    )
+                    it.copy(destinationLocation = intent.latLng).clearDestinationSearch()
                 }
             }
 
@@ -181,8 +175,6 @@ class MapViewModel @Inject constructor(
                 _errorEvents.emit(MapUiError.Generic("No route found"))
                 return@launch
             }
-
-            Log.d("Route", "Fetched route size: ${route.size}")
 
             routeRepository.setRoute(route)
 

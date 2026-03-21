@@ -18,10 +18,8 @@ fun LatLng.toGeofence(
 
 fun MapUiState.clearStartSearch() = copy(
     startSearchResults = emptyList(),
-    startQuery = ""
 )
 
 fun MapUiState.clearDestinationSearch() = copy(
     destinationSearchResults = emptyList(),
-    destinationQuery = ""
 )

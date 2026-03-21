@@ -166,6 +166,12 @@ class MapViewModel @Inject constructor(
         }
     }
 
+
+    private fun syncManager(geofences: List<Geofence>) {
+        geofenceManager.clearAllGeofences()
+        geofences.forEach { geofenceManager.addGeofence(it) }
+    }
+
     private fun setRoute(start: LatLng, end: LatLng) {
         viewModelScope.launch {
 
@@ -187,36 +193,6 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun observeSearchQuery() {
-        viewModelScope.launch {
-            searchQuery
-                .onEach { query ->
-                    if (query.isBlank()) {
-                        _state.updateState {
-                            when (it.activeSearchType) {
-                                SearchType.START -> it.copy(startSearchResults = emptyList())
-                                SearchType.DESTINATION -> it.copy(destinationSearchResults = emptyList())
-                                else -> it
-                            }
-                        }
-                    }
-                }
-                .debounce(500)
-                .filter { it.length >= 3 }
-                .distinctUntilChanged()
-                .collectLatest { query ->
-                    val results = placesRepository.searchPlaces(query)
-                    _state.updateState {
-                        when (it.activeSearchType) {
-                            SearchType.START -> it.copy(startSearchResults = results)
-                            SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
-                            else -> it
-                        }
-                    }
-                }
-        }
-    }
-
     private fun loadGeofences() {
         viewModelScope.launch {
             observeGeofencesUseCase().collect { geofences ->
@@ -232,21 +208,6 @@ class MapViewModel @Inject constructor(
                 }
 
                 syncManager(geofences)
-            }
-        }
-    }
-
-    private fun syncManager(geofences: List<Geofence>) {
-        geofenceManager.clearAllGeofences()
-        geofences.forEach { geofenceManager.addGeofence(it) }
-    }
-
-    private fun addGeofence(latLng: LatLng) {
-        viewModelScope.launch {
-            val newGeofence = latLng.toGeofence()
-            addGeofenceUseCase(newGeofence)
-            _state.updateState {
-                it.copy(geofences = it.geofences + newGeofence)
             }
         }
     }
@@ -285,10 +246,6 @@ class MapViewModel @Inject constructor(
         }
 
         // Check geofences
-        checkGeofences(location)
-    }
-
-    private suspend fun checkGeofences(location: Location) {
         val geofences = _state.value.geofences
         geofences.forEach { geofence ->
 
@@ -318,6 +275,16 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    private fun addGeofence(latLng: LatLng) {
+        viewModelScope.launch {
+            val newGeofence = latLng.toGeofence()
+            addGeofenceUseCase(newGeofence)
+            _state.updateState {
+                it.copy(geofences = it.geofences + newGeofence)
+            }
+        }
+    }
+
     private fun removeGeofence(id: String) {
         viewModelScope.launch {
             deleteGeofenceUseCase.invoke(id)
@@ -332,6 +299,36 @@ class MapViewModel @Inject constructor(
                 _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
                 _uiEvents.emit(MapUiEvent.StopTracking)
             }
+        }
+    }
+
+    private fun observeSearchQuery() {
+        viewModelScope.launch {
+            searchQuery
+                .onEach { query ->
+                    if (query.isBlank()) {
+                        _state.updateState {
+                            when (it.activeSearchType) {
+                                SearchType.START -> it.copy(startSearchResults = emptyList())
+                                SearchType.DESTINATION -> it.copy(destinationSearchResults = emptyList())
+                                else -> it
+                            }
+                        }
+                    }
+                }
+                .debounce(500)
+                .filter { it.length >= 3 }
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    val results = placesRepository.searchPlaces(query)
+                    _state.updateState {
+                        when (it.activeSearchType) {
+                            SearchType.START -> it.copy(startSearchResults = results)
+                            SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
+                            else -> it
+                        }
+                    }
+                }
         }
     }
 

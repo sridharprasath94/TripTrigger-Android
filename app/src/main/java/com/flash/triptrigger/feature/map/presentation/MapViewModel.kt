@@ -17,7 +17,10 @@ import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
+import com.flash.triptrigger.feature.map.utils.clearDestinationSearch
+import com.flash.triptrigger.feature.map.utils.clearStartSearch
 import com.flash.triptrigger.feature.map.utils.toGeofence
+import com.flash.triptrigger.feature.map.utils.updateState
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
@@ -317,52 +320,41 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun fetchPlaceForStart(placeId: String) {
+    private fun fetchPlace(
+        placeId: String,
+        onSuccess: (LatLng) -> Unit
+    ) {
         viewModelScope.launch {
             try {
                 val latLng = placesRepository.getPlaceLatLng(placeId)
-
-                latLng?.let { location ->
-                    _state.update { state ->
-                        state.copy(
-                            startLocation = location,
-                            startSearchResults = emptyList(),
-                            startQuery = ""
-                        )
-                    }
-                }
+                latLng?.let { onSuccess(it) }
             } catch (e: Exception) {
                 _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
+            }
+        }
+    }
+
+    private fun fetchPlaceForStart(placeId: String) {
+        fetchPlace(placeId) { location ->
+            _state.updateState {
+                it.copy(startLocation = location).clearStartSearch()
             }
         }
     }
 
     private fun fetchPlaceForDestination(placeId: String) {
-        viewModelScope.launch {
-            try {
-                val latLng = placesRepository.getPlaceLatLng(placeId)
+        fetchPlace(placeId) { location ->
 
-                latLng?.let { location ->
-                    _state.update {
-                        it.copy(
-                            destinationLocation = location,
-                            destinationSearchResults = emptyList(),
-                            destinationQuery = ""
-                        )
-                    }
+            _state.updateState {
+                it.copy(destinationLocation = location).clearDestinationSearch()
+            }
 
-                    // Automatically fetch route when destination is set
-                    val start = _state.value.startLocation
-                    if (start != null) {
-                        setRoute(start, latLng)
-                    }
-                }
-            } catch (e: Exception) {
-                _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
+            val start = _state.value.startLocation
+            if (start != null) {
+                setRoute(start, location)
             }
         }
     }
-
 
     fun setRoute(start: LatLng, end: LatLng) {
         viewModelScope.launch {

@@ -122,11 +122,6 @@ class MapViewModel @Inject constructor(
         searchQuery.value = query
     }
 
-    private fun syncManager(geofences: List<Geofence>) {
-        geofenceManager.clearAllGeofences()
-        geofences.forEach { geofenceManager.addGeofence(it) }
-    }
-
     fun processIntent(intent: MapIntent) {
         when (intent) {
             is MapIntent.OnLoadMap -> {
@@ -219,6 +214,29 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    fun setRoute(start: LatLng, end: LatLng) {
+        viewModelScope.launch {
+
+            val route = routeRepository.getRoutePoints(start, end)
+
+            if (route.isEmpty()) {
+                _errorEvents.emit(MapUiError.Generic("No route found"))
+                return@launch
+            }
+
+            Log.d("Route", "Fetched route size: ${route.size}")
+
+            routeRepository.setRoute(route)
+
+            _state.updateState {
+                it.copy(routePoints = route)
+            }
+
+            // 🔥 IMPORTANT: Start tracking AFTER route is ready
+            _uiEvents.emit(MapUiEvent.StartTracking)
+        }
+    }
+
     private fun loadGeofences() {
         viewModelScope.launch {
             observeGeofencesUseCase().collect { geofences ->
@@ -236,6 +254,11 @@ class MapViewModel @Inject constructor(
                 syncManager(geofences)
             }
         }
+    }
+
+    private fun syncManager(geofences: List<Geofence>) {
+        geofenceManager.clearAllGeofences()
+        geofences.forEach { geofenceManager.addGeofence(it) }
     }
 
     private fun addGeofence(latLng: LatLng) {
@@ -369,28 +392,5 @@ class MapViewModel @Inject constructor(
 
     private fun withStartLocation(block: (LatLng) -> Unit) {
         _state.value.startLocation?.let(block)
-    }
-
-    fun setRoute(start: LatLng, end: LatLng) {
-        viewModelScope.launch {
-
-            val route = routeRepository.getRoutePoints(start, end)
-
-            if (route.isEmpty()) {
-                _errorEvents.emit(MapUiError.Generic("No route found"))
-                return@launch
-            }
-
-            Log.d("Route", "Fetched route size: ${route.size}")
-
-            routeRepository.setRoute(route)
-
-            _state.updateState {
-                it.copy(routePoints = route)
-            }
-
-            // 🔥 IMPORTANT: Start tracking AFTER route is ready
-            _uiEvents.emit(MapUiEvent.StartTracking)
-        }
     }
 }

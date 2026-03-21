@@ -145,8 +145,10 @@ class MapViewModel @Inject constructor(
                 _state.updateState {
                     it.copy(
                         routePoints = emptyList(),
+                        startLocation = null,
+                        activeSearchType = null,
                         destinationLocation = null
-                    )
+                    ).clearStartSearch().clearDestinationSearch()
                 }
             }
 
@@ -306,7 +308,11 @@ class MapViewModel @Inject constructor(
                     _state.updateState {
                         when (it.activeSearchType) {
                             SearchType.START -> it.copy(startSearchResults = results)
+                                .clearDestinationSearch()
+
                             SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
+                                .clearStartSearch()
+
                             else -> it
                         }
                     }

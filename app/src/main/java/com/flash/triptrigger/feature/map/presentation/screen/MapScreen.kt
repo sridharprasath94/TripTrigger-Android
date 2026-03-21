@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,6 +56,7 @@ import com.flash.triptrigger.feature.map.presentation.permission.HandlePermissio
 import com.flash.triptrigger.feature.map.presentation.sideeffects.HandleMapSideEffects
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
@@ -100,11 +102,9 @@ fun MapScreen(
         }
     }
 
-    val userLocation = state.userLocation
-
     // Handle initial camera move and setting start location with a single LaunchedEffect
-    LaunchedEffect(userLocation) {
-        userLocation?.let {
+    LaunchedEffect(state.userLocation) {
+        state.userLocation?.let {
             if (!isInitialCameraMoveDone) {
                 cameraPositionState.animate(
                     CameraUpdateFactory.newLatLngZoom(it, 14f)
@@ -137,6 +137,20 @@ fun MapScreen(
                     CameraUpdateFactory.newLatLngZoom(destination, 16f)
                 )
             }
+        }
+    }
+
+    LaunchedEffect(state.routePoints) {
+        if (state.routePoints.isNotEmpty()) {
+
+            val boundsBuilder = LatLngBounds.Builder()
+            state.routePoints.forEach { boundsBuilder.include(it) }
+
+            val bounds = boundsBuilder.build()
+
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngBounds(bounds, 100)
+            )
         }
     }
 
@@ -212,23 +226,48 @@ fun MapScreen(
                 )
             }
 
-            // 🗺️ Map fills remaining space
-            MapContent(
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(paddingValues),
-                state = state,
-                cameraPositionState = cameraPositionState,
-                hasLocationPermission = hasLocationPermission,
-                onMapClick = { latLng ->
-                    viewModel.processIntent(MapIntent.OnMapClick(latLng))
-                },
-                onRemoveGeofence = { id ->
-                    viewModel.processIntent(MapIntent.OnRemoveGeofence(id))
-                },
-                isNavigationMode = isNavigationMode
-            )
+            ) {
+                MapContent(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    state = state,
+                    cameraPositionState = cameraPositionState,
+                    hasLocationPermission = hasLocationPermission,
+                    onMapClick = { latLng ->
+                        viewModel.processIntent(MapIntent.OnMapClick(latLng))
+                    },
+                    onRemoveGeofence = { id ->
+                        viewModel.processIntent(MapIntent.OnRemoveGeofence(id))
+                    },
+                    isNavigationMode = isNavigationMode
+                )
+
+                if (state.routePoints.isNotEmpty() && !isNavigationMode) {
+                    FloatingActionButton(
+                        onClick = {
+                            viewModel.processIntent(MapIntent.OnClearRoute)
+                            startLocationLabel = ""
+                            isEditingStart = false
+                        },
+                        containerColor = Color.White.copy(alpha = 0.8f),
+                        contentColor = Color.Black,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, bottom = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -246,9 +285,12 @@ fun MapScreen(
                     onStopNavigation = {
                         isNavigationMode = false
                         viewModel.processIntent(MapIntent.OnClearRoute)
+                        startLocationLabel = ""
+                        isEditingStart = false
                     }
                 )
             }
+
         }
 
     }

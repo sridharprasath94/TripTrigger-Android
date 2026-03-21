@@ -84,6 +84,10 @@ class MapViewModel @Inject constructor(
 
     init {
         loadGeofences()
+        observeSearchQuery()
+    }
+
+    fun observeSearchQuery() {
         viewModelScope.launch {
             searchQuery
                 .onEach { query ->
@@ -102,7 +106,6 @@ class MapViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collectLatest { query ->
                     val results = placesRepository.searchPlaces(query)
-
                     _state.updateState {
                         when (it.activeSearchType) {
                             SearchType.START -> it.copy(startSearchResults = results)
@@ -113,7 +116,6 @@ class MapViewModel @Inject constructor(
                 }
         }
     }
-
 
     fun onSearchQueryChanged(query: String, type: SearchType) {
         _state.updateState { it.copy(activeSearchType = type) }
@@ -245,7 +247,6 @@ class MapViewModel @Inject constructor(
             }
         }
     }
-
 
     private fun startLocationUpdates() {
         if (isLocationUpdatesStarted) return

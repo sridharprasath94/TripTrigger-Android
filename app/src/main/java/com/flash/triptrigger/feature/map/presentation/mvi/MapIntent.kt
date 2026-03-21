@@ -17,8 +17,8 @@ sealed class MapIntent {
     data class OnDestinationLocationSelected(val latLng: LatLng) : MapIntent()
 
     // 📍 Fetch place details (from placeId)
-    data class OnFetchPlaceForStart(val placeId: String) : MapIntent()
-    data class OnFetchPlaceForDestination(val placeId: String) : MapIntent()
+    data class OnFetchPlaceForStart(val placeId: String, val name: String) : MapIntent()
+    data class OnDestinationSelected(val placeId: String, val name: String) : MapIntent()
     // 🧭 Route
     object OnFetchRoute : MapIntent()
     object OnClearRoute : MapIntent()

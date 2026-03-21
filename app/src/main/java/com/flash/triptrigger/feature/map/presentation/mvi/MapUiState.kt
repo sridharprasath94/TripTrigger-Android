@@ -13,5 +13,7 @@ data class MapUiState(
     val routePoints: List<LatLng> = emptyList(),
     val startSearchResults: List<AutocompletePrediction> = emptyList(),
     val destinationSearchResults: List<AutocompletePrediction> = emptyList(),
+    val startQuery: String = "",
+    val destinationQuery: String = "",
     val activeSearchType: SearchType? = null
 )

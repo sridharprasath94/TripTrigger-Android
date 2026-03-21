@@ -1,5 +1,6 @@
 package com.flash.triptrigger.feature.map.presentation.mvi
 
+import com.flash.triptrigger.feature.map.presentation.SearchType
 import com.google.android.gms.maps.model.LatLng
 
 
@@ -9,8 +10,7 @@ sealed class MapIntent {
     data class OnMapClick(val latLng: LatLng) : MapIntent()
 
     // 🔍 Search input
-    data class OnStartQueryChanged(val query: String) : MapIntent()
-    data class OnDestinationQueryChanged(val query: String) : MapIntent()
+    data class OnSearchQueryChanged(val query: String, val searchType: SearchType) : MapIntent()
 
     // 📍 Selecting locations
     data class OnStartLocationSelected(val latLng: LatLng) : MapIntent()

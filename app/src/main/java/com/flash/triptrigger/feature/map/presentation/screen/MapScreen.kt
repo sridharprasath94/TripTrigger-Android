@@ -199,7 +199,12 @@ fun MapScreen(
                                 },
                                 enabled = isEditingStart || state.userLocation == null,
                                 onQueryChanged = { query ->
-                                    viewModel.onSearchQueryChanged(query, SearchType.START)
+                                    viewModel.processIntent(
+                                        MapIntent.OnSearchQueryChanged(
+                                            query,
+                                            SearchType.START
+                                        )
+                                    )
                                 },
                                 predictions = state.startSearchResults,
                                 onPlaceSelected = { placeId, name ->
@@ -236,11 +241,20 @@ fun MapScreen(
                             SearchBar(
                                 hint = "Where to?",
                                 onQueryChanged = { query ->
-                                    viewModel.onSearchQueryChanged(query, SearchType.DESTINATION)
+                                    viewModel.processIntent(
+                                        MapIntent.OnSearchQueryChanged(
+                                            query,
+                                            SearchType.DESTINATION
+                                        )
+                                    )
                                 },
                                 predictions = state.destinationSearchResults,
                                 onPlaceSelected = { placeId, _ ->
-                                    viewModel.processIntent(MapIntent.OnFetchPlaceForDestination(placeId))
+                                    viewModel.processIntent(
+                                        MapIntent.OnFetchPlaceForDestination(
+                                            placeId
+                                        )
+                                    )
                                 }
                             )
                         }

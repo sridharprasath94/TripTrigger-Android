@@ -87,41 +87,6 @@ class MapViewModel @Inject constructor(
         observeSearchQuery()
     }
 
-    fun observeSearchQuery() {
-        viewModelScope.launch {
-            searchQuery
-                .onEach { query ->
-                    if (query.isBlank()) {
-                        _state.updateState {
-                            when (it.activeSearchType) {
-                                SearchType.START -> it.copy(startSearchResults = emptyList())
-                                SearchType.DESTINATION -> it.copy(destinationSearchResults = emptyList())
-                                else -> it
-                            }
-                        }
-                    }
-                }
-                .debounce(500)
-                .filter { it.length >= 3 }
-                .distinctUntilChanged()
-                .collectLatest { query ->
-                    val results = placesRepository.searchPlaces(query)
-                    _state.updateState {
-                        when (it.activeSearchType) {
-                            SearchType.START -> it.copy(startSearchResults = results)
-                            SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
-                            else -> it
-                        }
-                    }
-                }
-        }
-    }
-
-    fun onSearchQueryChanged(query: String, type: SearchType) {
-        _state.updateState { it.copy(activeSearchType = type) }
-        searchQuery.value = query
-    }
-
     fun processIntent(intent: MapIntent) {
         when (intent) {
             is MapIntent.OnLoadMap -> {
@@ -132,16 +97,9 @@ class MapViewModel @Inject constructor(
                 addGeofence(intent.latLng)
             }
 
-            is MapIntent.OnStartQueryChanged -> {
-                _state.updateState {
-                    it.copy(startQuery = intent.query)
-                }
-            }
-
-            is MapIntent.OnDestinationQueryChanged -> {
-                _state.updateState {
-                    it.copy(destinationQuery = intent.query)
-                }
+            is MapIntent.OnSearchQueryChanged -> {
+                _state.updateState { it.copy(activeSearchType = intent.searchType) }
+                searchQuery.value = intent.query
             }
 
             is MapIntent.OnStartLocationSelected -> {
@@ -214,7 +172,7 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    fun setRoute(start: LatLng, end: LatLng) {
+    private fun setRoute(start: LatLng, end: LatLng) {
         viewModelScope.launch {
 
             val route = routeRepository.getRoutePoints(start, end)
@@ -234,6 +192,36 @@ class MapViewModel @Inject constructor(
 
             // 🔥 IMPORTANT: Start tracking AFTER route is ready
             _uiEvents.emit(MapUiEvent.StartTracking)
+        }
+    }
+
+    private fun observeSearchQuery() {
+        viewModelScope.launch {
+            searchQuery
+                .onEach { query ->
+                    if (query.isBlank()) {
+                        _state.updateState {
+                            when (it.activeSearchType) {
+                                SearchType.START -> it.copy(startSearchResults = emptyList())
+                                SearchType.DESTINATION -> it.copy(destinationSearchResults = emptyList())
+                                else -> it
+                            }
+                        }
+                    }
+                }
+                .debounce(500)
+                .filter { it.length >= 3 }
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    val results = placesRepository.searchPlaces(query)
+                    _state.updateState {
+                        when (it.activeSearchType) {
+                            SearchType.START -> it.copy(startSearchResults = results)
+                            SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
+                            else -> it
+                        }
+                    }
+                }
         }
     }
 
@@ -355,20 +343,6 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun fetchPlace(
-        placeId: String,
-        onSuccess: (LatLng) -> Unit
-    ) {
-        viewModelScope.launch {
-            try {
-                val latLng = placesRepository.getPlaceLatLng(placeId)
-                latLng?.let { onSuccess(it) }
-            } catch (e: Exception) {
-                _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
-            }
-        }
-    }
-
     private fun fetchPlaceForStart(placeId: String) {
         fetchPlace(placeId) { location ->
             _state.updateState {
@@ -386,6 +360,17 @@ class MapViewModel @Inject constructor(
 
             withStartLocation { start ->
                 setRoute(start, location)
+            }
+        }
+    }
+
+    private fun fetchPlace(placeId: String, onSuccess: (LatLng) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val latLng = placesRepository.getPlaceLatLng(placeId)
+                latLng?.let { onSuccess(it) }
+            } catch (e: Exception) {
+                _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
             }
         }
     }

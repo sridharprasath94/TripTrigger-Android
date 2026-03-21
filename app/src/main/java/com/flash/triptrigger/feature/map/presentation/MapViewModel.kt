@@ -116,6 +116,7 @@ class MapViewModel @Inject constructor(
             is MapIntent.OnDestinationLocationSelected -> {
                 _state.updateState {
                     it.copy(destinationLocation = intent.latLng).clearDestinationSearch()
+                        .clearStartSearch()
                 }
             }
 

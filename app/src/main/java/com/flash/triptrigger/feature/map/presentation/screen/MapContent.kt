@@ -1,6 +1,7 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
@@ -125,8 +126,21 @@ fun MapContent(
             )
         }
 
+        // 🔵 Start marker at beginning of route
+        state.routePoints.firstOrNull()?.let { startPoint ->
+            val startMarkerState = remember(startPoint) { MarkerState(position = startPoint) }
+
+            Marker(
+                state = startMarkerState,
+                title = "Route Start",
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+            )
+        }
+
         // 🔵 Destination circle at end of route
         state.routePoints.lastOrNull()?.let { endPoint ->
+            val endMarkerState = remember(endPoint) { MarkerState(position = endPoint) }
+
             Circle(
                 center = endPoint,
                 radius = 120.0,
@@ -135,9 +149,8 @@ fun MapContent(
                 strokeWidth = 3f
             )
 
-            // Destination marker at end point
             Marker(
-                state = MarkerState(position = endPoint),
+                state = endMarkerState,
                 title = "Destination"
             )
         }

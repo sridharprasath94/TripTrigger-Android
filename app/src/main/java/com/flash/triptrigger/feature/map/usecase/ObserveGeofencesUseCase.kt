@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 class ObserveGeofencesUseCase @Inject constructor(
     private val repository: GeofenceRepository
 ) {
-    suspend operator fun invoke(): Flow<List<Geofence>> {
+    operator fun invoke(): Flow<List<Geofence>> {
         return repository.observeGeofences()
     }
 

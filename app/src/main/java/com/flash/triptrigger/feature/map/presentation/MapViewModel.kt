@@ -17,12 +17,14 @@ import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
+import com.flash.triptrigger.feature.map.usecase.CheckGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.GetSearchedPlacesUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.flash.triptrigger.feature.map.utils.clearDestinationSearch
 import com.flash.triptrigger.feature.map.utils.clearStartSearch
 import com.flash.triptrigger.feature.map.utils.toGeofence
+import com.flash.triptrigger.feature.map.utils.toLatLng
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
@@ -65,6 +67,7 @@ class MapViewModel @Inject constructor(
     private val locationProvider: LocationProvider,
     private val geofenceManager: GeofenceManager,
     private val getRouteUseCase: GetRouteUseCase,
+    private val checkGeofenceUseCase: CheckGeofenceUseCase,
     private val getSearchedPlacesUseCase: GetSearchedPlacesUseCase,
     private val getPlaceLatLngUseCase: GetPlaceLatLngUseCase
 ) : ViewModel() {
@@ -240,36 +243,16 @@ class MapViewModel @Inject constructor(
     private suspend fun handleLocationUpdate(location: Location) {
         // Update current user location
         _state.updateState {
-            it.copy(userLocation = LatLng(location.latitude, location.longitude))
+            it.copy(userLocation = location.toLatLng())
         }
 
         // Check geofences
-        val geofences = _state.value.geofences
-        geofences.forEach { geofence ->
-
-            val result = FloatArray(1)
-
-            Location.distanceBetween(
-                location.latitude,
-                location.longitude,
-                geofence.lat,
-                geofence.lng,
-                result
-            )
-
-            val isInside = result[0] <= geofence.radius
-
-            if (isInside && geofence.id !in _enteredGeofenceIds) {
-                // Enter event (trigger only once)
-                _enteredGeofenceIds.add(geofence.id)
-
-                _uiEvents.emit(MapUiEvent.GeofenceEntered(geofence.id))
-            }
-
-            if (!isInside && geofence.id in _enteredGeofenceIds) {
-                // Exit → reset so it can trigger again later
-                _enteredGeofenceIds.remove(geofence.id)
-            }
+        checkGeofenceUseCase.execute(
+            location,
+            _state.value.geofences,
+            _enteredGeofenceIds
+        ).forEach {
+            _uiEvents.emit(MapUiEvent.GeofenceEntered(it))
         }
     }
 

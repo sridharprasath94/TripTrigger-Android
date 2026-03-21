@@ -9,16 +9,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.google.android.libraries.places.api.model.AutocompletePrediction
@@ -27,20 +20,12 @@ import com.google.android.libraries.places.api.model.AutocompletePrediction
 fun SearchBar(
     modifier: Modifier = Modifier,
     hint: String,
-    initialText: String = "",
+    text: String = "",
     enabled: Boolean = true,
     onQueryChanged: (String) -> Unit,
     predictions: List<AutocompletePrediction>,
     onPlaceSelected: (String, String) -> Unit
 ) {
-    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(
-            TextFieldValue(
-                text = initialText,
-                selection = TextRange(0)
-            )
-        )
-    }
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -48,25 +33,15 @@ fun SearchBar(
     Column(modifier = modifier) {
 
         OutlinedTextField(
-            value = query,
+            value = text,
             onValueChange = { newValue ->
-                query = newValue
-                onQueryChanged(newValue.text)
+                onQueryChanged(newValue)
             },
             label = { Text(hint) },
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled,
             readOnly = !enabled
         )
-
-        LaunchedEffect(initialText) {
-            if (!enabled && initialText.isNotEmpty()) {
-                query = TextFieldValue(
-                    text = initialText,
-                    selection = TextRange(0)
-                )
-            }
-        }
 
         if (predictions.isNotEmpty()) {
             LazyColumn {
@@ -81,12 +56,6 @@ fun SearchBar(
                                     prediction.placeId,
                                     text
                                 )
-
-                                query = TextFieldValue(
-                                    text = text,
-                                    selection = TextRange(0)
-                                )
-
                                 keyboardController?.hide()
                                 focusManager.clearFocus()
                             }
@@ -106,7 +75,7 @@ private fun SearchBarPreview() {
 
     SearchBar(
         hint = "Search location",
-        initialText = "Berlin",
+        text = "Berlin",
         enabled = true,
         onQueryChanged = {},
         predictions = dummyPredictions,

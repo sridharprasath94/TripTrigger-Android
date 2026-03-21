@@ -77,6 +77,7 @@ fun MapScreen(
     var isEditingStart by rememberSaveable { mutableStateOf(false) }
     var startLocationLabel by rememberSaveable { mutableStateOf("") }
     var isNavigationMode by rememberSaveable { mutableStateOf(false) }
+    var destinationText by rememberSaveable { mutableStateOf("") }
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -185,6 +186,7 @@ fun MapScreen(
                     state = state,
                     isEditingStartLocation = isEditingStart,
                     startLocationLabel = startLocationLabel,
+                    destinationText = destinationText,
                     onStartLocationEdit = {
                         isEditingStart = it
                     },
@@ -197,6 +199,7 @@ fun MapScreen(
                         )
                     },
                     onSearchDestination = { query ->
+                        destinationText = query
                         viewModel.processIntent(
                             MapIntent.OnSearchQueryChanged(
                                 query,
@@ -208,7 +211,9 @@ fun MapScreen(
                         viewModel.processIntent(MapIntent.OnFetchPlaceForStart(placeId))
                         startLocationLabel = name
                     },
-                    onDestinationPlaceSelected = { placeId ->
+                    onDestinationPlaceSelected = { placeId, name ->
+                        Log.d("MapScreen", "Destination place id $placeId")
+                        destinationText = name
                         viewModel.processIntent(MapIntent.OnFetchPlaceForDestination(placeId))
                     },
                     onCurrentLocationClick = {
@@ -253,6 +258,7 @@ fun MapScreen(
                             viewModel.processIntent(MapIntent.OnClearRoute)
                             startLocationLabel = ""
                             isEditingStart = false
+                            destinationText = ""
                         },
                         containerColor = Color.White.copy(alpha = 0.8f),
                         contentColor = Color.Black,
@@ -391,11 +397,12 @@ private fun TopSearchLocationBar(
     state: MapUiState,
     isEditingStartLocation: Boolean,
     startLocationLabel: String,
+    destinationText: String,
     onStartLocationEdit: (Boolean) -> Unit,
     onSearchStart: (String) -> Unit,
     onSearchDestination: (String) -> Unit,
     onStartPlaceSelected: (String, String) -> Unit,
-    onDestinationPlaceSelected: (String) -> Unit,
+    onDestinationPlaceSelected: (String, String) -> Unit,
     onCurrentLocationClick: () -> Unit
 ) {
     Card(
@@ -421,10 +428,9 @@ private fun TopSearchLocationBar(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Log.d("MapScreen", "Start location label $startLocationLabel")
                 SearchBar(
                     hint = "Your location",
-                    initialText = when {
+                    text = when {
                         state.startLocation != state.userLocation -> startLocationLabel
                         else -> ""
                     },
@@ -457,9 +463,10 @@ private fun TopSearchLocationBar(
 
                 SearchBar(
                     hint = "Where to?",
+                    text = destinationText,
                     onQueryChanged = onSearchDestination,
                     predictions = state.destinationSearchResults,
-                    onPlaceSelected = { placeId, _ -> onDestinationPlaceSelected(placeId) }
+                    onPlaceSelected = onDestinationPlaceSelected
                 )
             }
         }

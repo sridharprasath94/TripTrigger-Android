@@ -39,24 +39,22 @@ fun MapContent(
         )
     ) {
 
-        // User location marker (optional if you want custom one)
-        state.userLocation?.let { location ->
-            Marker(
-                state = MarkerState(position = location),
-                title = if (isNavigationMode) "Driving" else "You",
-                icon = if (isNavigationMode) {
-                    BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
-                } else {
-                    BitmapDescriptorFactory.defaultMarker()
-                }
-            )
-            Circle(
-                center = location,
-                radius = 30.0,
-                fillColor = Color.Blue.copy(alpha = 0.3f),
-                strokeColor = Color.Blue,
-                strokeWidth = 2f
-            )
+        if (!isNavigationMode) {
+            // User location marker (optional if you want custom one)
+            state.userLocation?.let { location ->
+                Marker(
+                    state = MarkerState(position = location),
+                    title = "You",
+                    icon = BitmapDescriptorFactory.defaultMarker()
+                )
+                Circle(
+                    center = location,
+                    radius = 30.0,
+                    fillColor = Color.Blue.copy(alpha = 0.3f),
+                    strokeColor = Color.Blue,
+                    strokeWidth = 2f
+                )
+            }
         }
 
         // Start location marker

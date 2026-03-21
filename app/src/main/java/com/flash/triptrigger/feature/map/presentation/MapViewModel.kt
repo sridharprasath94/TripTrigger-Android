@@ -17,6 +17,7 @@ import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
+import com.flash.triptrigger.feature.map.utils.toGeofence
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
@@ -385,16 +386,4 @@ class MapViewModel @Inject constructor(
             _uiEvents.emit(MapUiEvent.StartTracking)
         }
     }
-}
-
-
-fun LatLng.toGeofence(
-    radius: Float = 200f
-): Geofence {
-    return Geofence(
-        id = System.currentTimeMillis().toString(),
-        lat = this.latitude,
-        lng = this.longitude,
-        radius = radius
-    )
 }

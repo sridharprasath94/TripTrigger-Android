@@ -1,5 +1,7 @@
 package com.flash.triptrigger.feature.map.presentation
 
+import com.flash.triptrigger.BuildConfig
+
 import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -35,6 +37,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+inline fun MutableStateFlow<MapUiState>.updateState(
+    crossinline block: (MapUiState) -> MapUiState
+) {
+    this.update { current ->
+        val newState = block(current)
+        if (BuildConfig.DEBUG) {
+            Log.d("MAP_STATE", "$current → $newState")
+        }
+        newState
+    }
+}
 
 enum class SearchType {
     START,
@@ -74,7 +88,7 @@ class MapViewModel @Inject constructor(
             searchQuery
                 .onEach { query ->
                     if (query.isBlank()) {
-                        _state.update {
+                        _state.updateState {
                             when (it.activeSearchType) {
                                 SearchType.START -> it.copy(startSearchResults = emptyList())
                                 SearchType.DESTINATION -> it.copy(destinationSearchResults = emptyList())
@@ -89,7 +103,7 @@ class MapViewModel @Inject constructor(
                 .collectLatest { query ->
                     val results = placesRepository.searchPlaces(query)
 
-                    _state.update {
+                    _state.updateState {
                         when (it.activeSearchType) {
                             SearchType.START -> it.copy(startSearchResults = results)
                             SearchType.DESTINATION -> it.copy(destinationSearchResults = results)
@@ -102,7 +116,7 @@ class MapViewModel @Inject constructor(
 
 
     fun onSearchQueryChanged(query: String, type: SearchType) {
-        _state.update { it.copy(activeSearchType = type) }
+        _state.updateState { it.copy(activeSearchType = type) }
         searchQuery.value = query
     }
 
@@ -122,19 +136,19 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnStartQueryChanged -> {
-                _state.update {
+                _state.updateState {
                     it.copy(startQuery = intent.query)
                 }
             }
 
             is MapIntent.OnDestinationQueryChanged -> {
-                _state.update {
+                _state.updateState {
                     it.copy(destinationQuery = intent.query)
                 }
             }
 
             is MapIntent.OnStartLocationSelected -> {
-                _state.update {
+                _state.updateState {
                     it.copy(
                         startLocation = intent.latLng,
                         startSearchResults = emptyList()
@@ -143,7 +157,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnDestinationLocationSelected -> {
-                _state.update {
+                _state.updateState {
                     it.copy(
                         destinationLocation = intent.latLng,
                         destinationSearchResults = emptyList()
@@ -173,7 +187,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnClearRoute -> {
-                _state.update {
+                _state.updateState {
                     it.copy(
                         routePoints = emptyList(),
                         destinationLocation = null
@@ -206,7 +220,7 @@ class MapViewModel @Inject constructor(
     private fun loadGeofences() {
         viewModelScope.launch {
             observeGeofencesUseCase().collect { geofences ->
-                _state.update {
+                _state.updateState {
                     it.copy(geofences = geofences)
                 }
 
@@ -226,7 +240,7 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             val newGeofence = latLng.toGeofence()
             addGeofenceUseCase(newGeofence)
-            _state.update {
+            _state.updateState {
                 it.copy(geofences = it.geofences + newGeofence)
             }
         }
@@ -261,11 +275,9 @@ class MapViewModel @Inject constructor(
     }
 
     private suspend fun handleLocationUpdate(location: Location) {
-        val latLng = LatLng(location.latitude, location.longitude)
-
         // Update current user location
-        _state.update {
-            it.copy(userLocation = latLng)
+        _state.updateState {
+            it.copy(userLocation = LatLng(location.latitude, location.longitude))
         }
 
         // Check geofences
@@ -306,7 +318,7 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             deleteGeofenceUseCase.invoke(id)
 
-            _state.update {
+            _state.updateState {
                 it.copy(geofences = it.geofences.filterNot { gf -> gf.id == id })
             }
 
@@ -335,7 +347,7 @@ class MapViewModel @Inject constructor(
 
     private fun fetchPlaceForStart(placeId: String) {
         fetchPlace(placeId) { location ->
-            _state.update {
+            _state.updateState {
                 it.copy(startLocation = location).clearStartSearch()
             }
         }
@@ -344,7 +356,7 @@ class MapViewModel @Inject constructor(
     private fun fetchPlaceForDestination(placeId: String) {
         fetchPlace(placeId) { location ->
 
-            _state.update {
+            _state.updateState {
                 it.copy(destinationLocation = location).clearDestinationSearch()
             }
 
@@ -372,7 +384,7 @@ class MapViewModel @Inject constructor(
 
             routeRepository.setRoute(route)
 
-            _state.update {
+            _state.updateState {
                 it.copy(routePoints = route)
             }
 

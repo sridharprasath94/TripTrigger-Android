@@ -6,7 +6,6 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.model.AutocompletePrediction
 
 data class MapUiState(
-    val isLoading: Boolean = false,
     val userLocation: LatLng? = null,
     val geofences: List<Geofence> = emptyList(),
     val startLocation: LatLng? = null,

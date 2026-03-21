@@ -58,6 +58,8 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
+import kotlin.Boolean
+import kotlin.Unit
 
 @Composable
 fun MapScreen(
@@ -112,6 +114,17 @@ fun MapScreen(
 
             if (state.startLocation == null) {
                 viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
+            }
+        }
+    }
+
+    // Animate to destination location only if not in navigation mode
+    LaunchedEffect(state.startLocation, isNavigationMode) {
+        if (!isNavigationMode && state.startLocation != state.userLocation) {
+            state.startLocation?.let { destination ->
+                cameraPositionState.animate(
+                    CameraUpdateFactory.newLatLngZoom(destination, 16f)
+                )
             }
         }
     }
@@ -195,7 +208,7 @@ fun MapScreen(
                                 )
                             }
                         }
-                    }
+                    },
                 )
             }
 

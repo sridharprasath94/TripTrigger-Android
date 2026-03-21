@@ -58,6 +58,41 @@ fun MapContent(
             )
         }
 
+        // Start location marker
+        if (state.startLocation != state.userLocation) {
+            state.startLocation?.let { location ->
+                Marker(
+                    state = MarkerState(position = location),
+                    title = "Start",
+                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                )
+                Circle(
+                    center = location,
+                    radius = 30.0,
+                    fillColor = Color.Blue.copy(alpha = 0.3f),
+                    strokeColor = Color.Blue,
+                    strokeWidth = 2f
+                )
+            }
+
+        }
+
+        // Destination location marker
+        state.destinationLocation?.let { location ->
+            Marker(
+                state = MarkerState(position = location),
+                title = "Destination",
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
+            )
+            Circle(
+                center = location,
+                radius = 30.0,
+                fillColor = Color.Blue.copy(alpha = 0.3f),
+                strokeColor = Color.Blue,
+                strokeWidth = 2f
+            )
+        }
+
         // Geofence markers
         state.geofences.forEach { geofence ->
 

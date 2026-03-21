@@ -115,7 +115,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnMapClick -> {
-                addGeofence(intent.latLng.latitude, intent.latLng.longitude)
+                addGeofence(intent.latLng)
             }
 
             is MapIntent.OnStartQueryChanged -> {
@@ -179,7 +179,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnAddGeofence -> {
-                addGeofence(intent.latLng.latitude, intent.latLng.longitude)
+                addGeofence(intent.latLng)
             }
 
             is MapIntent.OnRemoveGeofence -> {
@@ -219,22 +219,16 @@ class MapViewModel @Inject constructor(
         }
     }
 
-    private fun addGeofence(lat: Double, lng: Double) {
+    private fun addGeofence(latLng: LatLng) {
         viewModelScope.launch {
-            val newGeofence = Geofence(
-                id = System.currentTimeMillis().toString(),
-                lat = lat,
-                lng = lng,
-                radius = 200f
-            )
-
+            val newGeofence = latLng.toGeofence()
             addGeofenceUseCase(newGeofence)
-
             _state.update {
                 it.copy(geofences = it.geofences + newGeofence)
             }
         }
     }
+
 
     private fun startLocationUpdates() {
         if (isLocationUpdatesStarted) return
@@ -243,7 +237,6 @@ class MapViewModel @Inject constructor(
             locationProvider.getLocationUpdates()
                 .collectLatest { result ->
                     when (result) {
-
                         is LocationResult.Success -> {
                             handleLocationUpdate(result.location)
                         }
@@ -392,4 +385,16 @@ class MapViewModel @Inject constructor(
             _uiEvents.emit(MapUiEvent.StartTracking)
         }
     }
+}
+
+
+fun LatLng.toGeofence(
+    radius: Float = 200f
+): Geofence {
+    return Geofence(
+        id = System.currentTimeMillis().toString(),
+        lat = this.latitude,
+        lng = this.longitude,
+        radius = radius
+    )
 }

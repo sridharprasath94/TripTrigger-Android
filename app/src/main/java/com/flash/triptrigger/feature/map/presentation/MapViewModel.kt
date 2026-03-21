@@ -20,7 +20,6 @@ import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.flash.triptrigger.feature.map.utils.clearDestinationSearch
 import com.flash.triptrigger.feature.map.utils.clearStartSearch
 import com.flash.triptrigger.feature.map.utils.toGeofence
-import com.flash.triptrigger.feature.map.utils.updateState
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
@@ -336,7 +335,7 @@ class MapViewModel @Inject constructor(
 
     private fun fetchPlaceForStart(placeId: String) {
         fetchPlace(placeId) { location ->
-            _state.updateState {
+            _state.update {
                 it.copy(startLocation = location).clearStartSearch()
             }
         }
@@ -345,15 +344,18 @@ class MapViewModel @Inject constructor(
     private fun fetchPlaceForDestination(placeId: String) {
         fetchPlace(placeId) { location ->
 
-            _state.updateState {
+            _state.update {
                 it.copy(destinationLocation = location).clearDestinationSearch()
             }
 
-            val start = _state.value.startLocation
-            if (start != null) {
+            withStartLocation { start ->
                 setRoute(start, location)
             }
         }
+    }
+
+    private fun withStartLocation(block: (LatLng) -> Unit) {
+        _state.value.startLocation?.let(block)
     }
 
     fun setRoute(start: LatLng, end: LatLng) {

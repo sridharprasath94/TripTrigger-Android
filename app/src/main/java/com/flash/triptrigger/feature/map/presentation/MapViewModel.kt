@@ -7,8 +7,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flash.triptrigger.core.location.domain.model.Geofence
-import com.flash.triptrigger.core.location.domain.repository.PlacesRepository
-import com.flash.triptrigger.core.location.domain.repository.RouteRepository
+import com.flash.triptrigger.feature.map.usecase.GetRouteUseCase
+import com.flash.triptrigger.feature.map.usecase.GetPlaceLatLngUseCase
 import com.flash.triptrigger.core.location.geofence.GeofenceManager
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
@@ -18,6 +18,7 @@ import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.flash.triptrigger.feature.map.usecase.AddGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.DeleteGeofenceUseCase
+import com.flash.triptrigger.feature.map.usecase.GetSearchedPlacesUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import com.flash.triptrigger.feature.map.utils.clearDestinationSearch
 import com.flash.triptrigger.feature.map.utils.clearStartSearch
@@ -63,8 +64,9 @@ class MapViewModel @Inject constructor(
     private val deleteGeofenceUseCase: DeleteGeofenceUseCase,
     private val locationProvider: LocationProvider,
     private val geofenceManager: GeofenceManager,
-    private val routeRepository: RouteRepository,
-    private val placesRepository: PlacesRepository
+    private val getRouteUseCase: GetRouteUseCase,
+    private val getSearchedPlacesUseCase: GetSearchedPlacesUseCase,
+    private val getPlaceLatLngUseCase: GetPlaceLatLngUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
@@ -173,15 +175,12 @@ class MapViewModel @Inject constructor(
 
     private fun setRoute(start: LatLng, end: LatLng) {
         viewModelScope.launch {
-
-            val route = routeRepository.getRoutePoints(start, end)
+            val route = getRouteUseCase(start, end)
 
             if (route.isEmpty()) {
                 _errorEvents.emit(MapUiError.Generic("No route found"))
                 return@launch
             }
-
-            routeRepository.setRoute(route)
 
             _state.updateState {
                 it.copy(routePoints = route)
@@ -319,7 +318,7 @@ class MapViewModel @Inject constructor(
                 .filter { it.length >= 3 }
                 .distinctUntilChanged()
                 .collectLatest { query ->
-                    val results = placesRepository.searchPlaces(query)
+                    val results = getSearchedPlacesUseCase(query)
                     _state.updateState {
                         when (it.activeSearchType) {
                             SearchType.START -> it.copy(startSearchResults = results)
@@ -355,7 +354,7 @@ class MapViewModel @Inject constructor(
     private fun fetchPlace(placeId: String, onSuccess: (LatLng) -> Unit) {
         viewModelScope.launch {
             try {
-                val latLng = placesRepository.getPlaceLatLng(placeId)
+                val latLng = getPlaceLatLngUseCase(placeId)
                 latLng?.let { onSuccess(it) }
             } catch (e: Exception) {
                 _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))

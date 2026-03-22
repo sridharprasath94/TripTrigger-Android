@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -100,11 +99,16 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnSearchQueryChanged -> {
-                _state.updateState { it.copy(activeSearchType = intent.searchType) }
                 _state.updateState {
                     when (intent.searchType) {
-                        SearchType.START -> it.copy(startQuery = intent.query)
-                        SearchType.DESTINATION -> it.copy(destinationQuery = intent.query)
+                        SearchType.START -> it.copy(
+                            activeSearchType = intent.searchType,
+                            startQuery = intent.query
+                        )
+                        SearchType.DESTINATION -> it.copy(
+                            activeSearchType = intent.searchType,
+                            destinationQuery = intent.query
+                        )
                     }
                 }
             }
@@ -326,9 +330,10 @@ class MapViewModel @Inject constructor(
                     }
                 }
                 .debounce(500)
-                .filter { it.length >= 3 }
                 .distinctUntilChanged()
                 .collectLatest { query ->
+
+                    // ✅ Handle blank FIRST
                     if (query.isBlank()) {
                         _state.updateState {
                             when (it.activeSearchType) {
@@ -339,6 +344,10 @@ class MapViewModel @Inject constructor(
                         }
                         return@collectLatest
                     }
+
+                    // ✅ Then length check
+                    if (query.length < 3) return@collectLatest
+
                     val results = getSearchedPlacesUseCase(query)
 
                     _state.updateState {
@@ -362,9 +371,7 @@ class MapViewModel @Inject constructor(
                 it.copy(startLocation = location).clearStartSearch()
             }
 
-            withDestinationLocation { dest ->
-                setRoute(location, dest)
-            }
+            tryCreateRoute()
         }
     }
 
@@ -375,9 +382,7 @@ class MapViewModel @Inject constructor(
                 it.copy(destinationLocation = location).clearDestinationSearch()
             }
 
-            withStartLocation { start ->
-                setRoute(start, location)
-            }
+            tryCreateRoute()
         }
     }
 
@@ -390,13 +395,5 @@ class MapViewModel @Inject constructor(
                 _errorEvents.emit(MapUiError.Generic("Failed to fetch location $e"))
             }
         }
-    }
-
-    private fun withStartLocation(block: (LatLng) -> Unit) {
-        _state.value.startLocation?.let(block)
-    }
-
-    private fun withDestinationLocation(block: (LatLng) -> Unit) {
-        _state.value.destinationLocation?.let(block)
     }
 }

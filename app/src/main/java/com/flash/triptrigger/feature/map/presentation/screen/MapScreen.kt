@@ -107,7 +107,7 @@ fun MapScreen(
                 isInitialCameraMoveDone = true
             }
 
-            if (state.startLocation == null) {
+            if (state.startLocation == null && !isEditingStart) {
                 viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
             }
         }
@@ -115,7 +115,8 @@ fun MapScreen(
 
     // Animate to destination location only if not in navigation mode
     LaunchedEffect(state.startLocation, isNavigationMode) {
-        if (!isNavigationMode && state.startLocation != state.userLocation) {
+        // Animate to destination marker
+        if (!isNavigationMode && state.startLocation != null) {
             state.startLocation?.let { destination ->
                 cameraPositionState.animate(
                     CameraUpdateFactory.newLatLngZoom(destination, 16f)
@@ -126,6 +127,7 @@ fun MapScreen(
 
     // Animate to destination location only if not in navigation mode
     LaunchedEffect(state.destinationLocation, isNavigationMode) {
+        // Animate to destination location only if not in navigation mode
         if (!isNavigationMode) {
             state.destinationLocation?.let { destination ->
                 cameraPositionState.animate(
@@ -213,7 +215,7 @@ fun MapScreen(
                     onCurrentLocationClick = {
                         state.userLocation?.let {
                             viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
-                            startLocationLabel = state.startQuery
+                            startLocationLabel = "Your location"
                             isEditingStart = false
                             scope.launch {
                                 cameraPositionState.animate(
@@ -426,7 +428,7 @@ private fun TopSearchLocationBar(
                     text = if (isEditingStartLocation) {
                         state.startQuery
                     } else {
-                        if (state.startLocation != state.userLocation) startLocationLabel else ""
+                        if (state.startLocation != null) startLocationLabel else ""
                     },
                     enabled = isEditingStartLocation,
                     onQueryChanged = onSearchStart,

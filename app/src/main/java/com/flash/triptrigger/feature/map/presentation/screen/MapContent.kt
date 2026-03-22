@@ -42,17 +42,9 @@ fun MapContent(
         if (!isNavigationMode) {
             // User location marker (optional if you want custom one)
             state.userLocation?.let { location ->
-                Marker(
-                    state = MarkerState(position = location),
+                MarkerComposable(
+                    location = location,
                     title = "You",
-                    icon = BitmapDescriptorFactory.defaultMarker()
-                )
-                Circle(
-                    center = location,
-                    radius = 30.0,
-                    fillColor = Color.Blue.copy(alpha = 0.3f),
-                    strokeColor = Color.Blue,
-                    strokeWidth = 2f
                 )
             }
         }
@@ -60,17 +52,10 @@ fun MapContent(
         // Start location marker
         if (state.startLocation != state.userLocation) {
             state.startLocation?.let { location ->
-                Marker(
-                    state = MarkerState(position = location),
+                MarkerComposable(
+                    location = location,
                     title = "Start",
-                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
-                )
-                Circle(
-                    center = location,
-                    radius = 30.0,
-                    fillColor = Color.Blue.copy(alpha = 0.3f),
-                    strokeColor = Color.Blue,
-                    strokeWidth = 2f
+                    hue = BitmapDescriptorFactory.HUE_GREEN
                 )
             }
 
@@ -78,17 +63,10 @@ fun MapContent(
 
         // Destination location marker
         state.destinationLocation?.let { location ->
-            Marker(
-                state = MarkerState(position = location),
+            MarkerComposable(
+                location = location,
                 title = "Destination",
-                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
-            )
-            Circle(
-                center = location,
-                radius = 30.0,
-                fillColor = Color.Blue.copy(alpha = 0.3f),
-                strokeColor = Color.Blue,
-                strokeWidth = 2f
+                hue = BitmapDescriptorFactory.HUE_YELLOW
             )
         }
 
@@ -97,22 +75,13 @@ fun MapContent(
 
             val position = LatLng(geofence.lat, geofence.lng)
 
-            Marker(
-                state = MarkerState(position = position),
+            MarkerComposable(
+                location = position,
                 title = "Geofence",
-                onClick = {
-                    onRemoveGeofence(geofence.id)
-                    true
-                }
-            )
-
-            // Circle (visual radius)
-            Circle(
-                center = position,
-                radius = geofence.radius.toDouble(),
-                fillColor = Color.Blue.copy(alpha = 0.2f),
-                strokeColor = Color.Blue,
-                strokeWidth = 2f
+                hue = BitmapDescriptorFactory.HUE_ORANGE,
+                circleRadius = geofence.radius.toDouble(),
+                circleFillColor = Color.Blue.copy(alpha = 0.2f),
+                onClick = { onRemoveGeofence(geofence.id) }
             )
         }
 
@@ -126,31 +95,71 @@ fun MapContent(
 
         // 🔵 Start marker at beginning of route
         state.routePoints.firstOrNull()?.let { startPoint ->
-            val startMarkerState = remember(startPoint) { MarkerState(position = startPoint) }
-
-            Marker(
-                state = startMarkerState,
+            MarkerComposable(
+                location = startPoint,
                 title = "Route Start",
-                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                hue = BitmapDescriptorFactory.HUE_GREEN
             )
         }
 
         // 🔵 Destination circle at end of route
         state.routePoints.lastOrNull()?.let { endPoint ->
-            val endMarkerState = remember(endPoint) { MarkerState(position = endPoint) }
-
-            Circle(
-                center = endPoint,
-                radius = 120.0,
-                fillColor = Color(0x332196F3),
-                strokeColor = Color(0xFF2196F3),
-                strokeWidth = 3f
-            )
-
-            Marker(
-                state = endMarkerState,
-                title = "Destination"
+            MarkerComposable(
+                location = endPoint,
+                title = "Destination",
+                hue = BitmapDescriptorFactory.HUE_YELLOW
             )
         }
+    }
+}
+
+@Composable
+fun MarkerComposable(
+    location: LatLng,
+    title: String,
+    hue: Float = BitmapDescriptorFactory.HUE_RED,
+    showCircle: Boolean = true,
+    circleRadius: Double = 30.0,
+    circleFillColor: Color = Color.Blue.copy(alpha = 0.3f),
+    circleStrokeColor: Color = Color.Blue,
+    circleStrokeWidth: Float = 2f,
+    onClick: (() -> Unit)? = null
+) {
+    val markerState = remember(location) { MarkerState(position = location) }
+
+    Marker(
+        state = markerState,
+        title = title,
+        icon = BitmapDescriptorFactory.defaultMarker(hue),
+        onClick = {
+            onClick?.invoke()
+            onClick != null
+        }
+    )
+
+    if (showCircle) {
+        Circle(
+            center = location,
+            radius = circleRadius,
+            fillColor = circleFillColor,
+            strokeColor = circleStrokeColor,
+            strokeWidth = circleStrokeWidth
+        )
+    }
+}
+
+@Composable
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+fun MarkerComposablePreview() {
+    val cameraPositionState = remember { CameraPositionState() }
+    GoogleMap(
+        modifier = Modifier,
+        cameraPositionState = cameraPositionState,
+    ) {
+        MarkerComposable(
+            location = LatLng(51.5074, -0.1278),
+            title = "Preview Marker",
+            hue = BitmapDescriptorFactory.HUE_GREEN
+        )
     }
 }

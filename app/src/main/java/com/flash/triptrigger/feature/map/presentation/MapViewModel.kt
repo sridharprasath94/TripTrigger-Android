@@ -120,7 +120,8 @@ class MapViewModel @Inject constructor(
 
             is MapIntent.OnDestinationLocationSelected -> {
                 _state.updateState {
-                    it.copy(destinationLocation = intent.latLng).clearDestinationSearch()
+                    it.copy(destinationLocation = intent.latLng, activeSearchType = null)
+                        .clearDestinationSearch()
                         .clearStartSearch()
                 }
             }
@@ -351,6 +352,10 @@ class MapViewModel @Inject constructor(
             _state.updateState {
                 it.copy(startLocation = location).clearStartSearch()
             }
+
+            withDestinationLocation { dest ->
+                setRoute(location, dest)
+            }
         }
     }
 
@@ -380,5 +385,9 @@ class MapViewModel @Inject constructor(
 
     private fun withStartLocation(block: (LatLng) -> Unit) {
         _state.value.startLocation?.let(block)
+    }
+
+    private fun withDestinationLocation(block: (LatLng) -> Unit) {
+        _state.value.destinationLocation?.let(block)
     }
 }

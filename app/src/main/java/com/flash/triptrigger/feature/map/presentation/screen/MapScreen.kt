@@ -71,7 +71,6 @@ fun MapScreen(
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     var hasNotificationPermission by rememberSaveable { mutableStateOf(false) }
     var isEditingStart by rememberSaveable { mutableStateOf(false) }
-    var startLocationLabel by rememberSaveable { mutableStateOf("") }
     var isNavigationMode by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -202,7 +201,6 @@ fun MapScreen(
                     },
                     onStartPlaceSelected = { placeId, name ->
                         viewModel.processIntent(MapIntent.OnFetchPlaceForStart(placeId, name))
-                        startLocationLabel = name
                     },
                     onDestinationPlaceSelected = { placeId, name ->
                         viewModel.processIntent(
@@ -248,7 +246,6 @@ fun MapScreen(
                     FloatingActionButton(
                         onClick = {
                             viewModel.processIntent(MapIntent.OnClearRoute)
-                            startLocationLabel = ""
                             isEditingStart = false
                         },
                         containerColor = Color.White.copy(alpha = 0.8f),
@@ -282,7 +279,6 @@ fun MapScreen(
                     onStopNavigation = {
                         isNavigationMode = false
                         viewModel.processIntent(MapIntent.OnClearRoute)
-                        startLocationLabel = ""
                         isEditingStart = false
                     }
                 )

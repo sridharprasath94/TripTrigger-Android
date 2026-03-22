@@ -17,6 +17,14 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polyline
 
+sealed class MarkerUiState {
+    data object None : MarkerUiState()
+    data class UserOnly(val user: LatLng) : MarkerUiState()
+    data class StartOnly(val start: LatLng) : MarkerUiState()
+    data class DestinationOnly(val destination: LatLng) : MarkerUiState()
+    data class StartAndDestination(val start: LatLng, val destination: LatLng, val isNavigation: Boolean) : MarkerUiState()
+}
+
 @Composable
 fun MapContent(
     modifier: Modifier = Modifier,
@@ -40,34 +48,71 @@ fun MapContent(
         )
     ) {
 
-        if (!isNavigationMode) {
-            // User location marker (optional if you want custom one)
-            state.userLocation?.let { location ->
+        // Resolve marker state (mutually exclusive, max 2 markers)
+        val user = state.userLocation
+        val start = state.startLocation
+        val destination = state.destinationLocation
+
+        val markerState: MarkerUiState = when {
+            isNavigationMode && start != null && destination != null -> {
+                MarkerUiState.StartAndDestination(start, destination, true)
+            }
+            start != null && destination != null -> {
+                MarkerUiState.StartAndDestination(start, destination, false)
+            }
+            start != null -> {
+                MarkerUiState.StartOnly(start)
+            }
+            destination != null -> {
+                MarkerUiState.DestinationOnly(destination)
+            }
+            user != null -> {
+                MarkerUiState.UserOnly(user)
+            }
+            else -> MarkerUiState.None
+        }
+
+        // Render markers
+        when (markerState) {
+            is MarkerUiState.StartAndDestination -> {
                 MarkerComposable(
-                    location = location,
-                    title = "You",
+                    location = markerState.start,
+                    title = "Start",
+                    hue = BitmapDescriptorFactory.HUE_GREEN
+                )
+
+                MarkerComposable(
+                    location = markerState.destination,
+                    title = "Destination",
+                    hue = if (markerState.isNavigation) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_ORANGE
                 )
             }
-        }
 
-        // Start location marker
+            is MarkerUiState.StartOnly -> {
+                MarkerComposable(
+                    location = markerState.start,
+                    title = "Start",
+                    hue = BitmapDescriptorFactory.HUE_GREEN
+                )
+            }
 
-        state.startLocation?.let { location ->
-            MarkerComposable(
-                location = location,
-                title = "Start",
-                hue = BitmapDescriptorFactory.HUE_GREEN
-            )
-        }
+            is MarkerUiState.DestinationOnly -> {
+                MarkerComposable(
+                    location = markerState.destination,
+                    title = "Destination",
+                    hue = BitmapDescriptorFactory.HUE_ORANGE
+                )
+            }
 
+            is MarkerUiState.UserOnly -> {
+                MarkerComposable(
+                    location = markerState.user,
+                    title = "You",
+                    hue = BitmapDescriptorFactory.HUE_RED
+                )
+            }
 
-        // Destination location marker
-        state.destinationLocation?.let { location ->
-            MarkerComposable(
-                location = location,
-                title = "Destination",
-                hue = BitmapDescriptorFactory.HUE_YELLOW
-            )
+            MarkerUiState.None -> Unit
         }
 
         // Geofence markers
@@ -133,7 +178,12 @@ fun MarkerComposable(
 @Composable
 @Preview(showBackground = true)
 fun MarkerComposablePreview() {
-    val cameraPositionState = remember { CameraPositionState() }
+    val cameraPositionState = com.google.maps.android.compose.rememberCameraPositionState {
+        position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(
+            LatLng(51.5074, -0.1278),
+            12f
+        )
+    }
     GoogleMap(
         modifier = Modifier,
         cameraPositionState = cameraPositionState,

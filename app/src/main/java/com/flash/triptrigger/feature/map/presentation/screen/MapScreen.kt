@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.flash.triptrigger.core.notification.NotificationHelper
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.SearchType
 import com.flash.triptrigger.feature.map.presentation.components.SearchBar
@@ -73,7 +74,9 @@ fun MapScreen(
     var isEditingStart by rememberSaveable { mutableStateOf(false) }
     var isNavigationMode by rememberSaveable { mutableStateOf(false) }
 
+
     val context = LocalContext.current
+    val notificationHelper = remember { NotificationHelper(context) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     HandlePermissions(
@@ -85,6 +88,7 @@ fun MapScreen(
     HandleMapSideEffects(
         viewModel = viewModel,
         snackbarHostState = snackbarHostState,
+        notificationHelper = notificationHelper,
         hasNotificationPermission = { hasNotificationPermission }
     )
 

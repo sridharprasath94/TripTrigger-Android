@@ -1,26 +1,28 @@
 package com.flash.triptrigger.feature.map.presentation.sideeffects
 
 import android.content.Intent
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.SnackbarHostState
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import com.flash.triptrigger.core.background.GeofenceWorkScheduler
 import com.flash.triptrigger.core.location.service.TrackingService
+import kotlinx.coroutines.launch
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiError
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiEvent
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
+import com.flash.triptrigger.core.notification.NotificationHelper
 
 @Composable
 fun HandleMapSideEffects(
     viewModel: MapViewModel,
     snackbarHostState: SnackbarHostState,
+    notificationHelper: NotificationHelper,
     hasNotificationPermission: () -> Boolean,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -31,7 +33,7 @@ fun HandleMapSideEffects(
 
             // Error events
             launch {
-                viewModel.errorEvents.collectLatest { error ->
+                viewModel.errorEvents.collect { error ->
                     val message = when (error) {
                         MapUiError.PermissionDenied -> "Location permission denied"
                         MapUiError.LocationUnavailable -> "Location unavailable"
@@ -43,7 +45,7 @@ fun HandleMapSideEffects(
 
             // UI events
             launch {
-                viewModel.uiEvents.collectLatest { event ->
+                viewModel.uiEvents.collect { event ->
                     when (event) {
                         is MapUiEvent.GeofenceEntered -> {
                             val message = "Map screen : Entered geofence ${event.geofenceId}"
@@ -51,12 +53,10 @@ fun HandleMapSideEffects(
                             // Snackbar
                             snackbarHostState.showSnackbar(message)
 
-                            if (hasNotificationPermission()) {
-                                val intent = Intent(context, TrackingService::class.java)
-                                ContextCompat.startForegroundService(context, intent)
-                            } else {
-                                snackbarHostState.showSnackbar("Enable notifications for tracking")
-                            }
+//                            if (hasNotificationPermission()) {
+//                                // System Notification
+//                                notificationHelper.showGeofenceNotification(message)
+//                            }
                         }
 
                         is MapUiEvent.StopGeofenceWorker -> {
@@ -64,8 +64,10 @@ fun HandleMapSideEffects(
                         }
 
                         is MapUiEvent.StartTracking -> {
-                            val intent = Intent(context, TrackingService::class.java)
-                            ContextCompat.startForegroundService(context, intent)
+                            ContextCompat.startForegroundService(
+                                context,
+                                Intent(context, TrackingService::class.java)
+                            )
                         }
 
                         is MapUiEvent.StopTracking -> {

@@ -47,7 +47,7 @@ class NotificationHelper @Inject constructor(
     }
 
 
-    private fun createChannelIfNeeded() {
+    fun createChannelIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
         val channel = NotificationChannel(

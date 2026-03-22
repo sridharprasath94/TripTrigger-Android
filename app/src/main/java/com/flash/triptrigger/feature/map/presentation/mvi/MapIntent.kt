@@ -13,6 +13,7 @@ sealed class MapIntent {
     data class OnSearchQueryChanged(val query: String, val searchType: SearchType) : MapIntent()
 
     // 📍 Selecting locations
+    object OnCurrentLocationIconSelected : MapIntent()
     data class OnStartLocationSelected(val latLng: LatLng) : MapIntent()
     data class OnDestinationLocationSelected(val latLng: LatLng) : MapIntent()
 

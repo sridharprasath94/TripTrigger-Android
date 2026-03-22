@@ -1,7 +1,6 @@
 package com.flash.triptrigger.feature.map.presentation.screen
 
 import android.location.Location
-import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -181,7 +180,6 @@ fun MapScreen(
                 TopSearchLocationBar(
                     state = state,
                     isEditingStartLocation = isEditingStart,
-                    startLocationLabel = startLocationLabel,
                     destinationText = state.destinationQuery,
                     onStartLocationEdit = {
                         isEditingStart = it
@@ -207,15 +205,13 @@ fun MapScreen(
                         startLocationLabel = name
                     },
                     onDestinationPlaceSelected = { placeId, name ->
-                        Log.d("MapScreen", "Destination place id $placeId")
                         viewModel.processIntent(
                             MapIntent.OnFetchPlaceForDestination(placeId, name)
                         )
                     },
-                    onCurrentLocationClick = {
+                   onCurrentLocationClick = {
                         state.userLocation?.let {
-                            viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
-                            startLocationLabel = "Your location"
+                            viewModel.processIntent(MapIntent.OnCurrentLocationIconSelected)
                             isEditingStart = false
                             scope.launch {
                                 cameraPositionState.animate(
@@ -391,7 +387,6 @@ private fun NavigationButton(
 private fun TopSearchLocationBar(
     state: MapUiState,
     isEditingStartLocation: Boolean,
-    startLocationLabel: String,
     destinationText: String,
     onStartLocationEdit: (Boolean) -> Unit,
     onSearchStart: (String) -> Unit,
@@ -425,10 +420,10 @@ private fun TopSearchLocationBar(
 
                 SearchBar(
                     hint = "Your location",
-                    text = if (isEditingStartLocation) {
-                        state.startQuery
-                    } else {
-                        if (state.startLocation != null) startLocationLabel else ""
+                    text = when {
+                        isEditingStartLocation -> state.startQuery
+                        state.startLocation != null && state.startQuery.isBlank() -> ""
+                        else -> state.startQuery
                     },
                     enabled = isEditingStartLocation,
                     onQueryChanged = onSearchStart,

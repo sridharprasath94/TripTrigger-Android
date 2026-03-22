@@ -105,12 +105,24 @@ class MapViewModel @Inject constructor(
                             activeSearchType = intent.searchType,
                             startQuery = intent.query
                         )
+
                         SearchType.DESTINATION -> it.copy(
                             activeSearchType = intent.searchType,
                             destinationQuery = intent.query
                         )
                     }
                 }
+            }
+
+            is MapIntent.OnCurrentLocationIconSelected -> {
+                _state.updateState {
+                    it.copy(
+                        startQuery = "",
+                        startLocation = it.userLocation,
+                        activeSearchType = null
+                    ).clearStartSearch()
+                }
+                tryCreateRoute()
             }
 
             is MapIntent.OnStartLocationSelected -> {

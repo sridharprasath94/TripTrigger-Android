@@ -116,6 +116,7 @@ class MapViewModel @Inject constructor(
                         activeSearchType = null
                     ).clearStartSearch()
                 }
+                tryCreateRoute()
             }
 
             is MapIntent.OnDestinationLocationSelected -> {
@@ -124,6 +125,7 @@ class MapViewModel @Inject constructor(
                         .clearDestinationSearch()
                         .clearStartSearch()
                 }
+                tryCreateRoute()
             }
 
             is MapIntent.OnFetchPlaceForStart -> {
@@ -136,7 +138,7 @@ class MapViewModel @Inject constructor(
                 fetchPlaceForStart(intent.placeId)
             }
 
-            is MapIntent.OnDestinationSelected -> {
+            is MapIntent.OnFetchPlaceForDestination -> {
                 _state.updateState {
                     it.copy(
                         destinationQuery = intent.name,
@@ -147,12 +149,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnFetchRoute -> {
-                val start = _state.value.startLocation
-                val end = _state.value.destinationLocation
-
-                if (start != null && end != null) {
-                    setRoute(start, end)
-                } else {
+                if (!tryCreateRoute()) {
                     viewModelScope.launch {
                         _errorEvents.emit(MapUiError.Generic("Select start and destination"))
                     }
@@ -197,6 +194,18 @@ class MapViewModel @Inject constructor(
     private fun syncManager(geofences: List<Geofence>) {
         geofenceManager.clearAllGeofences()
         geofences.forEach { geofenceManager.addGeofence(it) }
+    }
+
+    private fun tryCreateRoute(): Boolean {
+        val start = _state.value.startLocation
+        val end = _state.value.destinationLocation
+
+        return if (start != null && end != null) {
+            setRoute(start, end)
+            true
+        } else {
+            false
+        }
     }
 
     private fun setRoute(start: LatLng, end: LatLng) {

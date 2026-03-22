@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import com.flash.triptrigger.feature.map.presentation.mvi.MapUiState
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
@@ -50,16 +51,15 @@ fun MapContent(
         }
 
         // Start location marker
-        if (state.startLocation != state.userLocation) {
-            state.startLocation?.let { location ->
-                MarkerComposable(
-                    location = location,
-                    title = "Start",
-                    hue = BitmapDescriptorFactory.HUE_GREEN
-                )
-            }
 
+        state.startLocation?.let { location ->
+            MarkerComposable(
+                location = location,
+                title = "Start",
+                hue = BitmapDescriptorFactory.HUE_GREEN
+            )
         }
+
 
         // Destination location marker
         state.destinationLocation?.let { location ->
@@ -90,24 +90,6 @@ fun MapContent(
                 points = state.routePoints,
                 color = Color.Red,
                 width = 8f
-            )
-        }
-
-        // 🔵 Start marker at beginning of route
-        state.routePoints.firstOrNull()?.let { startPoint ->
-            MarkerComposable(
-                location = startPoint,
-                title = "Route Start",
-                hue = BitmapDescriptorFactory.HUE_GREEN
-            )
-        }
-
-        // 🔵 Destination circle at end of route
-        state.routePoints.lastOrNull()?.let { endPoint ->
-            MarkerComposable(
-                location = endPoint,
-                title = "Destination",
-                hue = BitmapDescriptorFactory.HUE_YELLOW
             )
         }
     }
@@ -149,7 +131,7 @@ fun MarkerComposable(
 }
 
 @Composable
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Preview(showBackground = true)
 fun MarkerComposablePreview() {
     val cameraPositionState = remember { CameraPositionState() }
     GoogleMap(

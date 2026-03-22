@@ -212,13 +212,13 @@ fun MapScreen(
                     onDestinationPlaceSelected = { placeId, name ->
                         Log.d("MapScreen", "Destination place id $placeId")
                         viewModel.processIntent(
-                            MapIntent.OnDestinationSelected(placeId, name)
+                            MapIntent.OnFetchPlaceForDestination(placeId, name)
                         )
                     },
                     onCurrentLocationClick = {
                         state.userLocation?.let {
                             viewModel.processIntent(MapIntent.OnStartLocationSelected(it))
-                            startLocationLabel = "Your Location"
+                            startLocationLabel = state.startQuery
                             isEditingStart = false
                             scope.launch {
                                 cameraPositionState.animate(

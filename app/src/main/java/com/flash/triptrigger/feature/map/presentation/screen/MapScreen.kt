@@ -415,7 +415,11 @@ private fun TopSearchLocationBar(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 SearchBar(
-                    hint = "Your location",
+                    hint = when {
+                        isEditingStartLocation -> "Search for a place"
+                        state.startLocation != null -> "Your location"
+                        else -> "Your location"
+                    },
                     text = when {
                         isEditingStartLocation -> state.startQuery
                         state.startLocation != null && state.startQuery.isBlank() -> ""

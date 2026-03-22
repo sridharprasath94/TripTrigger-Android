@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.flash.triptrigger.core.notification.NotificationHelper
 import com.flash.triptrigger.feature.map.presentation.MapViewModel
 import com.flash.triptrigger.feature.map.presentation.SearchType
 import com.flash.triptrigger.feature.map.presentation.components.SearchBar
@@ -60,8 +59,6 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.launch
-import kotlin.Boolean
-import kotlin.Unit
 
 @Composable
 fun MapScreen(
@@ -80,7 +77,6 @@ fun MapScreen(
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val notificationHelper = remember { NotificationHelper(context) }
 
     HandlePermissions(
         context = context,
@@ -91,7 +87,6 @@ fun MapScreen(
     HandleMapSideEffects(
         viewModel = viewModel,
         snackbarHostState = snackbarHostState,
-        notificationHelper = notificationHelper,
         hasNotificationPermission = { hasNotificationPermission }
     )
 

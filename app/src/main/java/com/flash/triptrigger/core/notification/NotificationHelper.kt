@@ -24,7 +24,7 @@ class NotificationHelper @Inject constructor(
         createChannelIfNeeded()
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground) // use your icon
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("TripTrigger")
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -47,7 +47,7 @@ class NotificationHelper @Inject constructor(
     }
 
 
-    private fun createChannelIfNeeded() {
+    fun createChannelIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
         val channel = NotificationChannel(

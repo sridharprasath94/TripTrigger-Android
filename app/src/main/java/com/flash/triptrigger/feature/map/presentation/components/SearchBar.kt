@@ -4,86 +4,81 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.AutocompletePrediction
-import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.api.net.FetchPlaceRequest
-import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest
 
 @Composable
 fun SearchBar(
     modifier: Modifier = Modifier,
     hint: String,
-    initialText: String = "",
+    text: String = "",
     enabled: Boolean = true,
-    onPlaceSelected: (LatLng, String) -> Unit
+    onQueryChanged: (String) -> Unit,
+    predictions: List<AutocompletePrediction>,
+    onPlaceSelected: (String, String) -> Unit
 ) {
-    val context = LocalContext.current
-    val placesClient = remember { Places.createClient(context) }
 
-    var query by remember(initialText) { mutableStateOf(initialText) }
-    var predictions by remember { mutableStateOf(listOf<AutocompletePrediction>()) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(modifier = modifier) {
 
         OutlinedTextField(
-            value = query,
-            onValueChange = { text ->
-                query = text
-
-                if (text.length > 2) {
-                    val request = FindAutocompletePredictionsRequest.builder()
-                        .setQuery(text)
-                        .build()
-
-                    placesClient.findAutocompletePredictions(request)
-                        .addOnSuccessListener {
-                            predictions = it.autocompletePredictions
-                        }
-                } else {
-                    predictions = emptyList()
-                }
+            value = text,
+            onValueChange = { newValue ->
+                onQueryChanged(newValue)
             },
             label = { Text(hint) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = enabled
+            enabled = enabled,
+            readOnly = !enabled
         )
 
-        predictions.forEach { prediction ->
-            Text(
-                text = prediction.getFullText(null).toString(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-
-                        val placeRequest = FetchPlaceRequest.builder(
-                            prediction.placeId,
-                            listOf(Place.Field.LAT_LNG)
-                        ).build()
-
-                        placesClient.fetchPlace(placeRequest)
-                            .addOnSuccessListener { response ->
-                                response.place.latLng?.let {
-                                    onPlaceSelected(it, prediction.getFullText(null).toString())
-                                }
+        if (predictions.isNotEmpty()) {
+            LazyColumn {
+                items(predictions) { prediction ->
+                    val text = prediction.getFullText(null).toString()
+                    Text(
+                        text = text,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onPlaceSelected(
+                                    prediction.placeId,
+                                    text
+                                )
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
                             }
-
-                        predictions = emptyList()
-                        query = prediction.getFullText(null).toString()
-                    }
-                    .padding(12.dp)
-            )
+                            .padding(12.dp)
+                    )
+                }
+            }
         }
     }
+}
+
+
+@Preview(showBackground = true)
+@Composable
+private fun SearchBarPreview() {
+    val dummyPredictions = listOf<AutocompletePrediction>()
+
+    SearchBar(
+        hint = "Search location",
+        text = "Berlin",
+        enabled = true,
+        onQueryChanged = {},
+        predictions = dummyPredictions,
+        onPlaceSelected = { _, _ -> }
+    )
 }

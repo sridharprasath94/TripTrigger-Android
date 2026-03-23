@@ -15,5 +15,6 @@ data class MapUiState(
     val destinationSearchResults: List<AutocompletePrediction> = emptyList(),
     val startQuery: String = "",
     val destinationQuery: String = "",
-    val activeSearchType: SearchType? = null
+    val activeSearchType: SearchType? = null,
+    val isNavigationMode: Boolean = false
 )

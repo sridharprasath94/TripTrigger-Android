@@ -31,6 +31,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +73,6 @@ fun MapScreen(
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     var hasNotificationPermission by rememberSaveable { mutableStateOf(false) }
     var isEditingStart by rememberSaveable { mutableStateOf(false) }
-    var isNavigationMode by rememberSaveable { mutableStateOf(false) }
 
 
     val context = LocalContext.current
@@ -116,9 +116,9 @@ fun MapScreen(
     }
 
     // Animate to destination location only if not in navigation mode
-    LaunchedEffect(state.startLocation, isNavigationMode) {
+    LaunchedEffect(state.startLocation, state.isNavigationMode) {
         // Animate to destination marker
-        if (!isNavigationMode && state.startLocation != null) {
+        if (!state.isNavigationMode && state.startLocation != null) {
             state.startLocation?.let { destination ->
                 cameraPositionState.animate(
                     CameraUpdateFactory.newLatLngZoom(destination, 16f)
@@ -128,9 +128,9 @@ fun MapScreen(
     }
 
     // Animate to destination location only if not in navigation mode
-    LaunchedEffect(state.destinationLocation, isNavigationMode) {
+    LaunchedEffect(state.destinationLocation, state.isNavigationMode) {
         // Animate to destination location only if not in navigation mode
-        if (!isNavigationMode) {
+        if (!state.isNavigationMode) {
             state.destinationLocation?.let { destination ->
                 cameraPositionState.animate(
                     CameraUpdateFactory.newLatLngZoom(destination, 16f)
@@ -150,6 +150,12 @@ fun MapScreen(
             cameraPositionState.animate(
                 CameraUpdateFactory.newLatLngBounds(bounds, 100)
             )
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.processIntent(MapIntent.OnStopNavigation)
         }
     }
 
@@ -179,7 +185,7 @@ fun MapScreen(
 
         Column(modifier = Modifier.fillMaxSize()) {
             Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            if (!isNavigationMode) {
+            if (!state.isNavigationMode) {
                 TopSearchLocationBar(
                     state = state,
                     isEditingStartLocation = isEditingStart,
@@ -211,7 +217,7 @@ fun MapScreen(
                             MapIntent.OnFetchPlaceForDestination(placeId, name)
                         )
                     },
-                   onCurrentLocationClick = {
+                    onCurrentLocationClick = {
                         state.userLocation?.let {
                             viewModel.processIntent(MapIntent.OnCurrentLocationIconSelected)
                             isEditingStart = false
@@ -243,13 +249,13 @@ fun MapScreen(
                     onRemoveGeofence = { id ->
                         viewModel.processIntent(MapIntent.OnRemoveGeofence(id))
                     },
-                    isNavigationMode = isNavigationMode
+                    isNavigationMode = state.isNavigationMode
                 )
 
-                if (state.routePoints.isNotEmpty() && !isNavigationMode) {
+                if (state.routePoints.isNotEmpty() && !state.isNavigationMode) {
                     FloatingActionButton(
                         onClick = {
-                            viewModel.processIntent(MapIntent.OnClearRoute)
+                            viewModel.processIntent(MapIntent.OnStopNavigation)
                             isEditingStart = false
                         },
                         containerColor = Color.White.copy(alpha = 0.8f),
@@ -271,18 +277,15 @@ fun MapScreen(
 
             if (state.startLocation != null && state.destinationLocation != null) {
                 NavigationButton(
-                    isNavigationMode = isNavigationMode,
+                    isNavigationMode = state.isNavigationMode,
                     state = state,
                     cameraPositionState = cameraPositionState,
                     scope = scope,
                     onStartNavigation = {
-                        viewModel.processIntent(MapIntent.OnFetchRoute)
-                        viewModel.processIntent(MapIntent.OnStartTracking)
-                        isNavigationMode = true
+                        viewModel.processIntent(MapIntent.OnStartNavigation)
                     },
                     onStopNavigation = {
-                        isNavigationMode = false
-                        viewModel.processIntent(MapIntent.OnClearRoute)
+                        viewModel.processIntent(MapIntent.OnStopNavigation)
                         isEditingStart = false
                     }
                 )

@@ -118,6 +118,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
     androidTestImplementation(libs.room.testing)
+    testImplementation(libs.mockito.core)
 
     // Debug
     debugImplementation(libs.androidx.compose.ui.tooling)

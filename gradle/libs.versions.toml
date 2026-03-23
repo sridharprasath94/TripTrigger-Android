@@ -26,7 +26,7 @@ hiltNavigation = "1.3.0"
 coil = "2.7.0"
 maps-utils = "4.1.1"
 mapsCompose = "8.2.2"
-places = "3.5.0"
+places = "5.1.1"
 
 # Data - Network
 retrofit = "3.0.0"
@@ -43,7 +43,7 @@ coroutines = "1.10.2"
 # Utilities
 vbpd = "2.0.4"
 
-# Testing
+ # Testing
 junit = "4.13.2"
 junitKtx = "1.3.0"
 roomTesting = "2.8.4"
@@ -51,6 +51,7 @@ playServicesMaps = "20.0.0"
 playServicesLocation = "21.3.0"
 work = "2.11.1"
 hiltWork = "1.3.0"
+mockito = "5.23.0"
 
 [libraries]
 
@@ -110,6 +111,8 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit-ktx = { group = "androidx.test.ext", name = "junit-ktx", version.ref = "junitKtx" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "roomTesting" }
+
+mockito-core = { group = "org.mockito", name = "mockito-core", version.ref = "mockito" }
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

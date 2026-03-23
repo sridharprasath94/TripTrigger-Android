@@ -11,6 +11,7 @@ import com.flash.triptrigger.core.location.domain.repository.RouteRepository
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.core.notification.NotificationHelper
+import com.flash.triptrigger.feature.map.usecase.CheckGeofenceUseCase
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,9 @@ class TrackingService : Service() {
 
     @Inject
     lateinit var routeRepository: RouteRepository
+
+    @Inject
+    lateinit var checkGeofenceUseCase: CheckGeofenceUseCase
 
     @Inject
     lateinit var notificationHelper: NotificationHelper
@@ -92,50 +96,63 @@ class TrackingService : Service() {
             Log.d(TAG, "No route points available. Skipping geofence check")
             return
         }
+        val triggeredGeofences = checkGeofenceUseCase.execute(
+            location,
+            geofences,
+            activeGeofences
+        )
 
-        geofences.forEach {
+        triggeredGeofences.forEach { geofenceId ->
+            Log.d(TAG, "Entered geofence $geofenceId")
 
-            Log.d(TAG, "Geofence: id=${it.id}, lat=${it.lat}, lng=${it.lng}")
-        }
-        val filteredGeofences = geofences.filter { geofence ->
-            routePoints.any { point ->
-                val result = FloatArray(1)
-                Location.distanceBetween(
-                    point.latitude,
-                    point.longitude,
-                    geofence.lat,
-                    geofence.lng,
-                    result
-                )
-                result[0] <= 1000 // route proximity threshold
-            }
-        }
-        Log.d(TAG, "Filtered geofences count: ${filteredGeofences.size}")
-
-        filteredGeofences.forEach { geofence ->
-            val result = FloatArray(1)
-            Location.distanceBetween(
-                location.latitude,
-                location.longitude,
-                geofence.lat,
-                geofence.lng,
-                result
+            notificationHelper.showGeofenceNotification(
+                "Entered $geofenceId"
             )
-
-            val isInside = result[0] <= geofence.radius + 50
-
-            if (isInside && geofence.id !in activeGeofences) {
-                Log.d(TAG, "Entered geofence ${geofence.id}")
-                activeGeofences.add(geofence.id)
-
-                notificationHelper.showGeofenceNotification(
-                    "Foreground: Entered ${geofence.id}"
-                )
-            } else if (!isInside && geofence.id in activeGeofences) {
-                Log.d(TAG, "Exited geofence ${geofence.id}")
-                activeGeofences.remove(geofence.id)
-            }
         }
+//
+//        geofences.forEach {
+//
+//            Log.d(TAG, "Geofence: id=${it.id}, lat=${it.lat}, lng=${it.lng}")
+//        }
+//        val filteredGeofences = geofences.filter { geofence ->
+//            routePoints.any { point ->
+//                val result = FloatArray(1)
+//                Location.distanceBetween(
+//                    point.latitude,
+//                    point.longitude,
+//                    geofence.lat,
+//                    geofence.lng,
+//                    result
+//                )
+//                result[0] <= 1000 // route proximity threshold
+//            }
+//        }
+//        Log.d(TAG, "Filtered geofences count: ${filteredGeofences.size}")
+//
+//        filteredGeofences.forEach { geofence ->
+//            val result = FloatArray(1)
+//            Location.distanceBetween(
+//                location.latitude,
+//                location.longitude,
+//                geofence.lat,
+//                geofence.lng,
+//                result
+//            )
+//
+//            val isInside = result[0] <= geofence.radius + 50
+//
+//            if (isInside && geofence.id !in activeGeofences) {
+//                Log.d(TAG, "Entered geofence ${geofence.id}")
+//                activeGeofences.add(geofence.id)
+//
+//                notificationHelper.showGeofenceNotification(
+//                    "Foreground: Entered ${geofence.id}"
+//                )
+//            } else if (!isInside && geofence.id in activeGeofences) {
+//                Log.d(TAG, "Exited geofence ${geofence.id}")
+//                activeGeofences.remove(geofence.id)
+//            }
+//        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

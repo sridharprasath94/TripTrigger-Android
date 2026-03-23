@@ -139,8 +139,8 @@ fun MapScreen(
         }
     }
 
-    LaunchedEffect(state.routePoints) {
-        if (state.routePoints.isNotEmpty()) {
+    LaunchedEffect(state.routePoints, state.isNavigationMode) {
+        if (!state.isNavigationMode && state.routePoints.isNotEmpty()) {
 
             val boundsBuilder = LatLngBounds.Builder()
             state.routePoints.forEach { boundsBuilder.include(it) }

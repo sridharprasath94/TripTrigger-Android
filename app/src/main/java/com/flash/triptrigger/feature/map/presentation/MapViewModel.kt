@@ -124,7 +124,9 @@ class MapViewModel @Inject constructor(
                         activeSearchType = null
                     ).clearStartSearch()
                 }
-                tryCreateRoute()
+                if (_state.value.startLocation != null && _state.value.destinationLocation != null) {
+                    tryCreateRoute()
+                }
             }
 
             is MapIntent.OnStartLocationSelected -> {
@@ -134,7 +136,9 @@ class MapViewModel @Inject constructor(
                         activeSearchType = null
                     ).clearStartSearch()
                 }
-                tryCreateRoute()
+                if (_state.value.startLocation != null && _state.value.destinationLocation != null) {
+                    tryCreateRoute()
+                }
             }
 
             is MapIntent.OnDestinationLocationSelected -> {
@@ -143,7 +147,9 @@ class MapViewModel @Inject constructor(
                         .clearDestinationSearch()
                         .clearStartSearch()
                 }
-                tryCreateRoute()
+                if (_state.value.startLocation != null && _state.value.destinationLocation != null) {
+                    tryCreateRoute()
+                }
             }
 
             is MapIntent.OnFetchPlaceForStart -> {
@@ -340,7 +346,6 @@ class MapViewModel @Inject constructor(
 
             if (_state.value.geofences.isEmpty()) {
                 _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
-                _uiEvents.emit(MapUiEvent.StopTracking)
             }
         }
     }

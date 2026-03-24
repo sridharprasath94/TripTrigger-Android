@@ -317,7 +317,7 @@ class MapViewModel @Inject constructor(
             _state.value.geofences,
             _enteredGeofenceIds
         ).forEach {
-            _uiEvents.emit(MapUiEvent.GeofenceEntered(it))
+            _uiEvents.emit(MapUiEvent.GeofenceEntered(it.id))
         }
     }
 

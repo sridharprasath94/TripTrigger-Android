@@ -49,14 +49,8 @@ fun HandleMapSideEffects(
                     when (event) {
                         is MapUiEvent.GeofenceEntered -> {
                             val message = "Entered geofence ${event.geofenceId}"
-
                             // Snackbar
                             snackbarHostState.showSnackbar(message)
-
-//                            if (hasNotificationPermission()) {
-//                                // System Notification
-//                                notificationHelper.showGeofenceNotification(message)
-//                            }
                         }
 
                         is MapUiEvent.StopGeofenceWorker -> {

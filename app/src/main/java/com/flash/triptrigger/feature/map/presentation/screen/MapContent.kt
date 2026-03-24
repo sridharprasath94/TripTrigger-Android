@@ -85,7 +85,7 @@ fun MapContent(
                 MarkerComposable(
                     location = markerState.destination,
                     title = "Destination",
-                    hue = if (markerState.isNavigation) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_ORANGE
+                    hue = if (markerState.isNavigation) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_GREEN
                 )
             }
 
@@ -101,7 +101,7 @@ fun MapContent(
                 MarkerComposable(
                     location = markerState.destination,
                     title = "Destination",
-                    hue = BitmapDescriptorFactory.HUE_ORANGE
+                    hue = BitmapDescriptorFactory.HUE_GREEN
                 )
             }
 

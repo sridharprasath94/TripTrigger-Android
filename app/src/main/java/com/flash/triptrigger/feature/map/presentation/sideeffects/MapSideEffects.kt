@@ -58,12 +58,14 @@ fun HandleMapSideEffects(
                         }
 
                         is MapUiEvent.StartTracking -> {
-                            // Ensure fresh start
-                            context.stopService(Intent(context, TrackingService::class.java))
-                            ContextCompat.startForegroundService(
-                                context,
-                                Intent(context, TrackingService::class.java)
-                            )
+                            if (hasNotificationPermission()) {
+                                ContextCompat.startForegroundService(
+                                    context,
+                                    Intent(context, TrackingService::class.java)
+                                )
+                            } else {
+                                snackbarHostState.showSnackbar("Notification permission required")
+                            }
                         }
 
                         is MapUiEvent.StopTracking -> {

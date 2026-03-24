@@ -180,19 +180,16 @@ class MapViewModel @Inject constructor(
                     viewModelScope.launch {
                         _errorEvents.emit(MapUiError.Generic("Select start and destination"))
                     }
+                    return
                 }
+                _state.updateState { it.copy(isNavigationMode = true) }
                 viewModelScope.launch {
                     _uiEvents.emit(MapUiEvent.StartTracking)
                 }
-                _state.updateState {
-                    it.copy(
-                        isNavigationMode = true,
-                    )
-                }
-
             }
 
             is MapIntent.OnStopNavigation -> {
+                _enteredGeofenceIds.clear()
                 _state.updateState {
                     it.copy(
                         routePoints = emptyList(),

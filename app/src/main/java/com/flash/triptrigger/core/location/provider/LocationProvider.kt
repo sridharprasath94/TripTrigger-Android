@@ -45,7 +45,7 @@ class LocationProviderImpl @Inject constructor(
         val client = LocationServices.getFusedLocationProviderClient(context)
 
         val request = LocationRequest.Builder(
-            Priority.PRIORITY_HIGH_ACCURACY,
+            Priority.PRIORITY_BALANCED_POWER_ACCURACY,
             5000L
         )
             .setMinUpdateIntervalMillis(2000L)
@@ -55,7 +55,7 @@ class LocationProviderImpl @Inject constructor(
 
             override fun onLocationResult(result: GmsLocationResult) {
                 result.lastLocation?.let { location ->
-                    trySend(LocationResult.Success(location))
+                    trySend(LocationResult.Success(location)).isSuccess
                 }
             }
 

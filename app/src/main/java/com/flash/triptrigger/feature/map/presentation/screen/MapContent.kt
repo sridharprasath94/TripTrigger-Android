@@ -54,8 +54,9 @@ fun MapContent(
         val destination = state.destinationLocation
 
         val markerState: MarkerUiState = when {
-            isNavigationMode && start != null && destination != null -> {
-                MarkerUiState.StartAndDestination(start, destination, true)
+            isNavigationMode && user != null && destination != null -> {
+                // Use user location as moving start marker during navigation
+                MarkerUiState.StartAndDestination(user, destination, true)
             }
             start != null && destination != null -> {
                 MarkerUiState.StartAndDestination(start, destination, false)
@@ -84,7 +85,7 @@ fun MapContent(
                 MarkerComposable(
                     location = markerState.destination,
                     title = "Destination",
-                    hue = if (markerState.isNavigation) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_ORANGE
+                    hue = if (markerState.isNavigation) BitmapDescriptorFactory.HUE_RED else BitmapDescriptorFactory.HUE_GREEN
                 )
             }
 
@@ -100,7 +101,7 @@ fun MapContent(
                 MarkerComposable(
                     location = markerState.destination,
                     title = "Destination",
-                    hue = BitmapDescriptorFactory.HUE_ORANGE
+                    hue = BitmapDescriptorFactory.HUE_GREEN
                 )
             }
 

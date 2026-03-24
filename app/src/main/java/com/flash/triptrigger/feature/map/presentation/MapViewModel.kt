@@ -20,6 +20,7 @@ import com.flash.triptrigger.feature.map.usecase.GetPlaceLatLngUseCase
 import com.flash.triptrigger.feature.map.usecase.GetRouteUseCase
 import com.flash.triptrigger.feature.map.usecase.GetSearchedPlacesUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
+import com.flash.triptrigger.feature.map.usecase.TrimRouteUseCase
 import com.flash.triptrigger.feature.map.utils.clearDestinationSearch
 import com.flash.triptrigger.feature.map.utils.clearStartSearch
 import com.flash.triptrigger.feature.map.utils.toGeofence
@@ -27,6 +28,7 @@ import com.flash.triptrigger.feature.map.utils.toLatLng
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -67,7 +69,8 @@ class MapViewModel @Inject constructor(
     private val getRouteUseCase: GetRouteUseCase,
     private val checkGeofenceUseCase: CheckGeofenceUseCase,
     private val getSearchedPlacesUseCase: GetSearchedPlacesUseCase,
-    private val getPlaceLatLngUseCase: GetPlaceLatLngUseCase
+    private val getPlaceLatLngUseCase: GetPlaceLatLngUseCase,
+    private val trimRouteUseCase: TrimRouteUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MapUiState())
@@ -82,6 +85,8 @@ class MapViewModel @Inject constructor(
 
     private val _enteredGeofenceIds = mutableSetOf<String>()
     private var isLocationUpdatesStarted = false
+
+    private var locationJob: Job? = null
 
     init {
         loadGeofences()
@@ -122,7 +127,9 @@ class MapViewModel @Inject constructor(
                         activeSearchType = null
                     ).clearStartSearch()
                 }
-                tryCreateRoute()
+                if (_state.value.startLocation != null && _state.value.destinationLocation != null) {
+                    tryCreateRoute()
+                }
             }
 
             is MapIntent.OnStartLocationSelected -> {
@@ -132,7 +139,9 @@ class MapViewModel @Inject constructor(
                         activeSearchType = null
                     ).clearStartSearch()
                 }
-                tryCreateRoute()
+                if (_state.value.startLocation != null && _state.value.destinationLocation != null) {
+                    tryCreateRoute()
+                }
             }
 
             is MapIntent.OnDestinationLocationSelected -> {
@@ -141,7 +150,9 @@ class MapViewModel @Inject constructor(
                         .clearDestinationSearch()
                         .clearStartSearch()
                 }
-                tryCreateRoute()
+                if (_state.value.startLocation != null && _state.value.destinationLocation != null) {
+                    tryCreateRoute()
+                }
             }
 
             is MapIntent.OnFetchPlaceForStart -> {
@@ -164,27 +175,6 @@ class MapViewModel @Inject constructor(
                 fetchPlaceForDestination(intent.placeId)
             }
 
-            is MapIntent.OnFetchRoute -> {
-                if (!tryCreateRoute()) {
-                    viewModelScope.launch {
-                        _errorEvents.emit(MapUiError.Generic("Select start and destination"))
-                    }
-                }
-            }
-
-            is MapIntent.OnClearRoute -> {
-                _state.updateState {
-                    it.copy(
-                        routePoints = emptyList(),
-                        startQuery = "",
-                        destinationQuery = "",
-                        startLocation = null,
-                        activeSearchType = null,
-                        destinationLocation = null
-                    ).clearStartSearch().clearDestinationSearch()
-                }
-            }
-
             is MapIntent.OnAddGeofence -> {
                 addGeofence(intent.latLng)
             }
@@ -193,17 +183,42 @@ class MapViewModel @Inject constructor(
                 removeGeofence(intent.id)
             }
 
-            is MapIntent.OnStartTracking -> {
+
+            is MapIntent.OnStartNavigation -> {
+                if (!tryCreateRoute()) {
+                    viewModelScope.launch {
+                        _errorEvents.emit(MapUiError.Generic("Select start and destination"))
+                    }
+                    return
+                }
+                _state.updateState { it.copy(isNavigationMode = true) }
                 viewModelScope.launch {
                     _uiEvents.emit(MapUiEvent.StartTracking)
                 }
             }
 
-            is MapIntent.OnStopTracking -> {
+            is MapIntent.OnStopNavigation -> {
+                _enteredGeofenceIds.clear()
+                locationJob?.cancel()
+                locationJob = null
+                isLocationUpdatesStarted = false
+                _state.updateState {
+                    it.copy(
+                        routePoints = emptyList(),
+                        isNavigationMode = false,
+                        startQuery = "",
+                        destinationQuery = "",
+                        startLocation = null,
+                        activeSearchType = null,
+                        destinationLocation = null
+                    ).clearStartSearch().clearDestinationSearch()
+                }
                 viewModelScope.launch {
                     _uiEvents.emit(MapUiEvent.StopTracking)
                 }
             }
+
+
         }
     }
 
@@ -237,8 +252,7 @@ class MapViewModel @Inject constructor(
                 it.copy(routePoints = route)
             }
 
-            // 🔥 IMPORTANT: Start tracking AFTER route is ready
-            _uiEvents.emit(MapUiEvent.StartTracking)
+//            _uiEvents.emit(MapUiEvent.StartTracking)
         }
     }
 
@@ -251,9 +265,12 @@ class MapViewModel @Inject constructor(
 
                 if (geofences.isEmpty()) {
                     _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
-                    _uiEvents.emit(MapUiEvent.StopTracking)
-                } else {
-                    _uiEvents.emit(MapUiEvent.StartTracking)
+
+                    if (!_state.value.isNavigationMode) {
+                        locationJob?.cancel()
+                        locationJob = null
+                        isLocationUpdatesStarted = false
+                    }
                 }
 
                 syncManager(geofences)
@@ -264,9 +281,22 @@ class MapViewModel @Inject constructor(
     private fun startLocationUpdates() {
         if (isLocationUpdatesStarted) return
         isLocationUpdatesStarted = true
-        viewModelScope.launch {
+
+        locationJob?.cancel()
+
+        locationJob = viewModelScope.launch {
             locationProvider.getLocationUpdates()
                 .collectLatest { result ->
+
+                    val currentState = _state.value
+
+                    // 🔥 Stop updates completely if not needed
+                    if (!currentState.isNavigationMode && currentState.geofences.isEmpty()) {
+                        locationJob?.cancel()
+                        isLocationUpdatesStarted = false
+                        return@collectLatest
+                    }
+
                     when (result) {
                         is LocationResult.Success -> {
                             handleLocationUpdate(result.location)
@@ -277,7 +307,7 @@ class MapViewModel @Inject constructor(
                         }
 
                         LocationResult.Unavailable -> {
-//                            _errorEvents.emit(MapUiError.LocationUnavailable)
+                            // ignore
                         }
 
                         is LocationResult.Error -> {
@@ -294,13 +324,28 @@ class MapViewModel @Inject constructor(
             it.copy(userLocation = location.toLatLng())
         }
 
+        // 2️⃣ 🔥 Trim route using UseCase, but only in navigation mode
+        val currentState = _state.value
+        val currentRoute = currentState.routePoints
+
+        // Only trim route during navigation mode
+        if (currentState.isNavigationMode && currentRoute.isNotEmpty()) {
+            val trimmedRoute = trimRouteUseCase.execute(location, currentRoute)
+
+            if (trimmedRoute != currentRoute) {
+                _state.updateState {
+                    it.copy(routePoints = trimmedRoute)
+                }
+            }
+        }
+
         // Check geofences
         checkGeofenceUseCase.execute(
             location,
             _state.value.geofences,
             _enteredGeofenceIds
         ).forEach {
-            _uiEvents.emit(MapUiEvent.GeofenceEntered(it))
+            _uiEvents.emit(MapUiEvent.GeofenceEntered(it.id))
         }
     }
 
@@ -326,7 +371,6 @@ class MapViewModel @Inject constructor(
 
             if (_state.value.geofences.isEmpty()) {
                 _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
-                _uiEvents.emit(MapUiEvent.StopTracking)
             }
         }
     }

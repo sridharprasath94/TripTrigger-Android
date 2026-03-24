@@ -9,9 +9,9 @@ class CheckGeofenceUseCase @Inject constructor(){
         location: Location,
         geofences: List<Geofence>,
         enteredIds: MutableSet<String>
-    ): List<String> {
+    ): List<Geofence> {
 
-        val triggered = mutableListOf<String>()
+        val triggered = mutableListOf<Geofence>()
 
         geofences.forEach { geofence ->
 
@@ -29,7 +29,7 @@ class CheckGeofenceUseCase @Inject constructor(){
 
             if (isInside && geofence.id !in enteredIds) {
                 enteredIds.add(geofence.id)
-                triggered.add(geofence.id)
+                triggered.add(geofence)
             }
 
             if (!isInside && geofence.id in enteredIds) {

@@ -48,15 +48,9 @@ fun HandleMapSideEffects(
                 viewModel.uiEvents.collect { event ->
                     when (event) {
                         is MapUiEvent.GeofenceEntered -> {
-                            val message = "Map screen : Entered geofence ${event.geofenceId}"
-
-                            // Snackbar
-                            snackbarHostState.showSnackbar(message)
-
-//                            if (hasNotificationPermission()) {
-//                                // System Notification
-//                                notificationHelper.showGeofenceNotification(message)
-//                            }
+//                            val message = "Entered geofence ${event.geofenceId}"
+//                            // Snackbar
+//                            snackbarHostState.showSnackbar(message)
                         }
 
                         is MapUiEvent.StopGeofenceWorker -> {
@@ -64,10 +58,14 @@ fun HandleMapSideEffects(
                         }
 
                         is MapUiEvent.StartTracking -> {
-                            ContextCompat.startForegroundService(
-                                context,
-                                Intent(context, TrackingService::class.java)
-                            )
+                            if (hasNotificationPermission()) {
+                                ContextCompat.startForegroundService(
+                                    context,
+                                    Intent(context, TrackingService::class.java)
+                                )
+                            } else {
+                                snackbarHostState.showSnackbar("Notification permission required")
+                            }
                         }
 
                         is MapUiEvent.StopTracking -> {

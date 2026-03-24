@@ -39,12 +39,12 @@ class PlacesRepositoryImpl @Inject constructor(
         return suspendCancellableCoroutine { continuation ->
             val request = FetchPlaceRequest.builder(
                 placeId,
-                listOf(Place.Field.LAT_LNG)
+                listOf(Place.Field.LOCATION)
             ).build()
 
             placesClient.fetchPlace(request)
                 .addOnSuccessListener { response ->
-                    val latLng = response.place.latLng
+                    val latLng = response.place.location
                     continuation.resume(latLng)
                 }
                 .addOnFailureListener { _ ->

@@ -3,6 +3,7 @@ package com.flash.triptrigger.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.flash.triptrigger.core.database.dao.GeofenceDao
+import com.flash.triptrigger.core.database.dao.RouteDao
 import com.flash.triptrigger.core.database.db.AppDatabase
 import dagger.Module
 import dagger.Provides
@@ -24,7 +25,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "triptrigger_db"
-        ).build()
+        ) .fallbackToDestructiveMigration().build()
     }
 
     @Provides
@@ -32,5 +33,12 @@ object DatabaseModule {
         database: AppDatabase
     ): GeofenceDao {
         return database.geofenceDao()
+    }
+
+    @Provides
+    fun provideRouteDao(
+        database: AppDatabase
+    ): RouteDao {
+        return database.routeDao()
     }
 }

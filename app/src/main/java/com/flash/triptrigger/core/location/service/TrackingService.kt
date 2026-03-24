@@ -55,7 +55,7 @@ class TrackingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (isTracking) {
             Log.d(tag, "Service already running, ignoring start")
-            return START_STICKY
+            return START_NOT_STICKY
         }
         Log.d(tag, "Service started")
 
@@ -64,16 +64,16 @@ class TrackingService : Service() {
             notificationHelper.createForegroundNotification()
         )
 
-        if (isTracking) return START_STICKY
-
         isTracking = true
         startLocationUpdates()
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
         serviceScope.cancel()
         isTracking = false
     }

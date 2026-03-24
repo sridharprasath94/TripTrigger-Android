@@ -28,6 +28,7 @@ import com.flash.triptrigger.feature.map.utils.toLatLng
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -84,6 +85,8 @@ class MapViewModel @Inject constructor(
 
     private val _enteredGeofenceIds = mutableSetOf<String>()
     private var isLocationUpdatesStarted = false
+
+    private var locationJob: Job? = null
 
     init {
         loadGeofences()
@@ -196,6 +199,9 @@ class MapViewModel @Inject constructor(
 
             is MapIntent.OnStopNavigation -> {
                 _enteredGeofenceIds.clear()
+                locationJob?.cancel()
+                locationJob = null
+                isLocationUpdatesStarted = false
                 _state.updateState {
                     it.copy(
                         routePoints = emptyList(),
@@ -259,6 +265,12 @@ class MapViewModel @Inject constructor(
 
                 if (geofences.isEmpty()) {
                     _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
+
+                    if (!_state.value.isNavigationMode) {
+                        locationJob?.cancel()
+                        locationJob = null
+                        isLocationUpdatesStarted = false
+                    }
                 }
 
                 syncManager(geofences)
@@ -269,9 +281,22 @@ class MapViewModel @Inject constructor(
     private fun startLocationUpdates() {
         if (isLocationUpdatesStarted) return
         isLocationUpdatesStarted = true
-        viewModelScope.launch {
+
+        locationJob?.cancel()
+
+        locationJob = viewModelScope.launch {
             locationProvider.getLocationUpdates()
                 .collectLatest { result ->
+
+                    val currentState = _state.value
+
+                    // 🔥 Stop updates completely if not needed
+                    if (!currentState.isNavigationMode && currentState.geofences.isEmpty()) {
+                        locationJob?.cancel()
+                        isLocationUpdatesStarted = false
+                        return@collectLatest
+                    }
+
                     when (result) {
                         is LocationResult.Success -> {
                             handleLocationUpdate(result.location)
@@ -282,7 +307,7 @@ class MapViewModel @Inject constructor(
                         }
 
                         LocationResult.Unavailable -> {
-//                            _errorEvents.emit(MapUiError.LocationUnavailable)
+                            // ignore
                         }
 
                         is LocationResult.Error -> {

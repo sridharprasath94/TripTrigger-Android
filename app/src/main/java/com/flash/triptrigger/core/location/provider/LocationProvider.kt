@@ -48,8 +48,7 @@ class LocationProviderImpl @Inject constructor(
             Priority.PRIORITY_BALANCED_POWER_ACCURACY,
             5000L
         )
-            .setMinUpdateIntervalMillis(3000L)
-            .setMinUpdateDistanceMeters(10f)
+            .setMinUpdateIntervalMillis(2000L)
             .build()
 
         val callback = object : LocationCallback() {

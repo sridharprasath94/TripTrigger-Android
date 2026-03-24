@@ -25,7 +25,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "triptrigger_db"
-        ).build()
+        ) .fallbackToDestructiveMigration().build()
     }
 
     @Provides

@@ -12,7 +12,7 @@ import com.flash.triptrigger.core.database.entity.RouteEntity
         GeofenceEntity::class,
         RouteEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

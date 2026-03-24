@@ -28,7 +28,6 @@ import com.flash.triptrigger.feature.map.utils.toLatLng
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -86,7 +85,6 @@ class MapViewModel @Inject constructor(
     private val _enteredGeofenceIds = mutableSetOf<String>()
     private var isLocationUpdatesStarted = false
 
-    private var locationJob: Job? = null
 
     init {
         loadGeofences()
@@ -120,6 +118,7 @@ class MapViewModel @Inject constructor(
             }
 
             is MapIntent.OnCurrentLocationIconSelected -> {
+                startLocationUpdates()
                 _state.updateState {
                     it.copy(
                         startQuery = "",
@@ -192,6 +191,7 @@ class MapViewModel @Inject constructor(
                     return
                 }
                 _state.updateState { it.copy(isNavigationMode = true) }
+                startLocationUpdates()
                 viewModelScope.launch {
                     _uiEvents.emit(MapUiEvent.StartTracking)
                 }
@@ -199,9 +199,6 @@ class MapViewModel @Inject constructor(
 
             is MapIntent.OnStopNavigation -> {
                 _enteredGeofenceIds.clear()
-                locationJob?.cancel()
-                locationJob = null
-                isLocationUpdatesStarted = false
                 _state.updateState {
                     it.copy(
                         routePoints = emptyList(),
@@ -265,12 +262,6 @@ class MapViewModel @Inject constructor(
 
                 if (geofences.isEmpty()) {
                     _uiEvents.emit(MapUiEvent.StopGeofenceWorker)
-
-                    if (!_state.value.isNavigationMode) {
-                        locationJob?.cancel()
-                        locationJob = null
-                        isLocationUpdatesStarted = false
-                    }
                 }
 
                 syncManager(geofences)
@@ -282,24 +273,20 @@ class MapViewModel @Inject constructor(
         if (isLocationUpdatesStarted) return
         isLocationUpdatesStarted = true
 
-        locationJob?.cancel()
-
-        locationJob = viewModelScope.launch {
+        viewModelScope.launch {
             locationProvider.getLocationUpdates()
                 .collectLatest { result ->
-
-                    val currentState = _state.value
-
-                    // 🔥 Stop updates completely if not needed
-                    if (!currentState.isNavigationMode && currentState.geofences.isEmpty()) {
-                        locationJob?.cancel()
-                        isLocationUpdatesStarted = false
-                        return@collectLatest
-                    }
-
                     when (result) {
                         is LocationResult.Success -> {
-                            handleLocationUpdate(result.location)
+                            val location = result.location
+                            val currentState = _state.value
+                            _state.updateState {
+                                it.copy(userLocation = location.toLatLng())
+                            }
+                            // ✅ Only do heavy work when needed
+                            if (currentState.isNavigationMode || currentState.geofences.isNotEmpty()) {
+                                handleLocationUpdate(location)
+                            }
                         }
 
                         LocationResult.PermissionDenied -> {
@@ -319,24 +306,22 @@ class MapViewModel @Inject constructor(
     }
 
     private suspend fun handleLocationUpdate(location: Location) {
-        // Update current user location
-        _state.updateState {
-            it.copy(userLocation = location.toLatLng())
-        }
-
-        // 2️⃣ 🔥 Trim route using UseCase, but only in navigation mode
+        // 🔥 Trim route using UseCase, but only in navigation mode
         val currentState = _state.value
         val currentRoute = currentState.routePoints
 
         // Only trim route during navigation mode
         if (currentState.isNavigationMode && currentRoute.isNotEmpty()) {
             val trimmedRoute = trimRouteUseCase.execute(location, currentRoute)
+            Log.d(
+                "MapViewModel",
+                "Current route count : ${currentRoute.count()} Trimmed route count : ${trimmedRoute.count()}"
+            )
 
-            if (trimmedRoute != currentRoute) {
-                _state.updateState {
-                    it.copy(routePoints = trimmedRoute)
-                }
+            _state.updateState {
+                it.copy(routePoints = trimmedRoute)
             }
+
         }
 
         // Check geofences

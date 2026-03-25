@@ -1,23 +1,19 @@
 package com.flash.triptrigger.core.location.data.repository
 
-import android.content.Context
 import com.flash.triptrigger.core.location.domain.repository.PlacesRepository
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.places.api.Places
 import com.google.android.libraries.places.api.model.AutocompletePrediction
 import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest
+import com.google.android.libraries.places.api.net.PlacesClient
 import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import kotlin.coroutines.resume
 
 class PlacesRepositoryImpl @Inject constructor(
-    context: Context
+    private val placesClient: PlacesClient
 ) : PlacesRepository {
-
-    private val placesClient = Places.createClient(context)
-
     override suspend fun searchPlaces(query: String): List<AutocompletePrediction> {
         return suspendCancellableCoroutine { continuation ->
 

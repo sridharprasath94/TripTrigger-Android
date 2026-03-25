@@ -12,6 +12,7 @@ import com.flash.triptrigger.core.location.domain.repository.RouteRepository
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.core.notification.NotificationHelper
+import com.flash.triptrigger.core.notification.model.NotificationData
 import com.flash.triptrigger.feature.map.usecase.CheckGeofenceUseCase
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import dagger.hilt.android.AndroidEntryPoint
@@ -110,8 +111,10 @@ class TrackingService : Service() {
             Log.d(tag, "Active geofences count ${activeGeofences.count()}")
             val latRounded = String.format(Locale.US, "%.2f", geofence.lat)
             val lngRounded = String.format(Locale.US, "%.2f", geofence.lng)
-            notificationHelper.showGeofenceNotification(
-                "Entered Location $latRounded $lngRounded with ID:${geofence.id}"
+            notificationHelper.showNotification(
+                NotificationData(
+                    "Entered Location $latRounded $lngRounded with ID:${geofence.id}"
+                )
             )
         }
     }

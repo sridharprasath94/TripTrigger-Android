@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.flash.triptrigger.R
+import com.flash.triptrigger.core.notification.model.NotificationData
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -16,34 +17,6 @@ class NotificationHelper @Inject constructor(
 ) {
     companion object {
         const val CHANNEL_ID = "geofence_channel"
-    }
-
-
-    fun showGeofenceNotification(message: String) {
-
-        createChannelIfNeeded()
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("TripTrigger")
-            .setContentText(message)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-
-        val manager = NotificationManagerCompat.from(context)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val hasPermission = androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.POST_NOTIFICATIONS
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-            if (!hasPermission) {
-                return
-            }
-        }
-
-        manager.notify(System.currentTimeMillis().toInt(), notification)
     }
 
 
@@ -59,6 +32,34 @@ class NotificationHelper @Inject constructor(
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(channel)
     }
+
+    fun showNotification(data: NotificationData) {
+        createChannelIfNeeded()
+
+        val notification = NotificationCompat.Builder(context, data.channelId)
+            .setSmallIcon(data.smallIcon)
+            .setContentTitle(data.title)
+            .setContentText(data.message)
+            .setPriority(data.priority)
+            .setOngoing(data.isOngoing)
+            .build()
+
+        val manager = NotificationManagerCompat.from(context)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val hasPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+            if (!hasPermission) {
+                return
+            }
+        }
+
+        manager.notify(data.notificationId, notification)
+    }
+
 
     fun createForegroundNotification(): Notification {
         return NotificationCompat.Builder(context, CHANNEL_ID)

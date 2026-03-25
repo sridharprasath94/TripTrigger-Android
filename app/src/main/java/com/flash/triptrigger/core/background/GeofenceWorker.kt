@@ -9,6 +9,7 @@ import com.flash.triptrigger.core.datastore.GeofenceTriggerStore
 import com.flash.triptrigger.core.location.model.LocationResult
 import com.flash.triptrigger.core.location.provider.LocationProvider
 import com.flash.triptrigger.core.notification.NotificationHelper
+import com.flash.triptrigger.core.notification.model.NotificationData
 import com.flash.triptrigger.feature.map.usecase.ObserveGeofencesUseCase
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -50,8 +51,8 @@ class GeofenceWorker @AssistedInject constructor(
                 val isInside = result[0] <= geofence.radius
 
                 if (isInside && !triggeredIds.contains(geofence.id)) {
-                    notificationHelper.showGeofenceNotification(
-                        "Work manager : Entered geofence ${geofence.id}"
+                    notificationHelper.showNotification(
+                        NotificationData("Work manager : Entered geofence ${geofence.id}")
                     )
                     triggeredIds.add(geofence.id)
                 } else if (!isInside && triggeredIds.contains(geofence.id)) {
